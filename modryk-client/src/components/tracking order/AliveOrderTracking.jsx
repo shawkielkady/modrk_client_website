@@ -1,7 +1,10 @@
 import { useSelector } from "react-redux";
 import { Video } from "lucide-react";
+import { useModal } from "../../shared components/model/ModelContext";
+import LiveStepStreamModal from "./models/LiveStepStreamModal";
 
 function AliveOrderTracking({ initialStep = 0 }) {
+  const { openModal } = useModal();
   const currentOrder = useSelector((state) => state.orders?.currentOrder);
   const currentStatus = currentOrder?.status;
   const availableStatuses = currentOrder?.available_statuses || [];
@@ -66,9 +69,13 @@ function AliveOrderTracking({ initialStep = 0 }) {
                   <button
                     type="button"
                     onClick={() => {
-                      if (step.live_url) {
-                        window.open(step.live_url, "_blank");
-                      }
+                      openModal(LiveStepStreamModal, {
+                        step,
+                        orderId: currentOrder?.id,
+                        modalClassName:
+                          "bg-[#111827] text-white max-w-[760px] w-full p-0 overflow-hidden",
+                        hideCloseButton: true,
+                      });
                     }}
                     className="shrink-0 text-white text-sm md:text-base cursor-pointer rounded-xl md:rounded-2xl flex items-center gap-2 px-3 py-1.5 md:p-2 bg-secondary hover:opacity-90 active:scale-95 transition-all font-bold shadow-sm"
                   >

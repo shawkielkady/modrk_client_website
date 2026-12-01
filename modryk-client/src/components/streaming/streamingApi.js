@@ -25,8 +25,8 @@ export async function startStreamApi(
   if (!cameraId) {
     throw new Error("معرّف الكاميرا غير متوفر");
   }
-  if (import.meta.env.DEV && !rtspUrl) {
-    throw new Error("رابط RTSP للكاميرا غير متوفر");
+  if (!rtspUrl && !farmId) {
+    throw new Error("رابط RTSP للكاميرا أو معرّف المزرعة غير متوفر");
   }
   if (!viewerId) {
     throw new Error("معرّف المشاهد (viewerId) غير متوفر");
@@ -42,9 +42,9 @@ export async function startStreamApi(
         Accept: "application/json",
       },
       body: JSON.stringify({
-        farmId: String(farmId),
+        ...(farmId !== undefined && farmId !== null ? { farmId: String(farmId) } : {}),
         cameraId: String(cameraId),
-        ...(import.meta.env.DEV && { rtspUrl: String(rtspUrl) }),
+        ...(rtspUrl ? { rtspUrl: String(rtspUrl) } : {}),
         viewerId: String(viewerId),
       }),
       signal,

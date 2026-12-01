@@ -85,7 +85,9 @@ export default function OrgDetailsModal({ org, farm }) {
         <div className="flex items-center gap-2.5 flex-row-reverse justify-end">
           <span className="flex items-center gap-0.5 text-yellow-400 flex-row-reverse">
             <StarRating rating={rating} />
-            <span className="text-xs text-gray-700 mr-0.5">({rating})</span>
+            <span className="text-xs text-gray-700 mr-0.5">
+              ({rating.toFixed(1)})
+            </span>
           </span>
           <span className="text-xs font-bold text-secondary text-right">
             {t("orgModal.verifiedReviews")}

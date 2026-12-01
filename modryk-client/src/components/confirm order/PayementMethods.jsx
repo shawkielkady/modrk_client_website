@@ -17,7 +17,7 @@ import {
   setSelectedPaymentMethodId,
   updateSubmitCartData,
 } from "../../data/cart/cartSlice";
-import currencyPrimary from "../../../assets/currencyprimary.png";
+// import currencyPrimary from "../../../assets/currencyprimary.png";
 import tamaraCard from "../../../assets/tamaraitemcard.png";
 import { CheckCircle2, Loader2, X } from "lucide-react";
 
@@ -190,7 +190,7 @@ function PayementMethods() {
           ))}
         </ul>
 
-        <div className="flex justify-between items-center text-xl md:text-3xl font-bold mt-8">
+        {/* <div className="flex justify-between items-center text-xl md:text-3xl font-bold mt-8">
           <span>قسط</span>
           <span className="text-secondary">530</span>
           <img
@@ -203,7 +203,7 @@ function PayementMethods() {
           </span>
           <span className="text-secondary">4</span>
           <span>دفعات</span>
-        </div>
+        </div> */}
       </div>
     </div>
   );

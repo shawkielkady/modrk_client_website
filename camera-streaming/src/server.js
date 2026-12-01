@@ -71,11 +71,17 @@ app.post("/api/streams", async (req, res) => {
       });
     }
 
-    if (production && !/^[1-9][0-9]*$/.test(String(farmId || ""))) {
-      return res.status(400).json({ message: "Valid farmId is required" });
+    const directRtspUrl =
+      typeof req.body?.rtspUrl === "string" &&
+      req.body.rtspUrl.startsWith("rtsp://")
+        ? req.body.rtspUrl
+        : null;
+
+    if (production && !directRtspUrl && !/^[1-9][0-9]*$/.test(String(farmId || ""))) {
+      return res.status(400).json({ message: "Valid farmId or rtspUrl is required" });
     }
 
-    const rtspUrl = production ? await getFarmCameraUrl(farmId, cameraId) : req.body.rtspUrl;
+    const rtspUrl = directRtspUrl || (production ? await getFarmCameraUrl(farmId, cameraId) : req.body?.rtspUrl);
     if (!rtspUrl) {
       return res.status(production ? 404 : 400).json({
         message: production ? "Camera not found for this farm" : "rtspUrl is required",

@@ -91,7 +91,7 @@ export default function ProductCard({ farm }) {
               className="flex items-center gap-1 ratings text-yellow-400 cursor-pointer"
             >
               <StarRating rating={5} className="gap-1" />
-              <span>({farm.rating})</span>
+              <span>({farm.rating.toFixed(1)})</span>
             </div>
             <div
               onClick={handleOpenOrgModal}

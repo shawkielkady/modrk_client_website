@@ -50,7 +50,7 @@ function QuantityModel() {
   }, []);
 
   const getTotalPrice = () => {
-    return count * (selectedFarm?.average_price ?? 0);
+    return (count * (selectedFarm?.average_price ?? 0)).toFixed(0);
   };
 
   const handleSubmitCart = async () => {
