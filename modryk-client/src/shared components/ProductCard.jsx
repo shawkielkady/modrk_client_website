@@ -29,13 +29,27 @@ export default function ProductCard({ farm }) {
     openModal(OrgDetailsModal, { farm, org: farm });
   };
 
+  const hasImage = Boolean(farm?.image && farm.image !== "null");
+  const hasVideo = Boolean(farm?.video && farm.video !== "null");
+
   return (
     <div className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md">
-      <img
-        src={farm.image}
-        alt={farm.breed}
-        className="w-full h-full object-cover z-1"
-      />
+      {hasImage ? (
+        <img
+          src={farm.image}
+          alt={farm.breed}
+          className="w-full h-full object-cover z-1"
+        />
+      ) : hasVideo ? (
+        <video
+          src={farm.video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="w-full h-full object-cover z-1"
+        />
+      ) : null}
 
       {/* Top bar */}
       <div className="absolute w-full flex cursor-pointer justify-between z-2 top-2 text-black px-4">
