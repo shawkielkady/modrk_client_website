@@ -1,13 +1,16 @@
 import { useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import ActionsSide from "../components/live/ActionsSide";
 // import LiveSide from "../components/live/LiveSide";
 import ChooseSheepModel from "../components/live/models/ChooseSheepModel";
 import { useModal } from "../shared components/model/ModelContext";
 import {
+  fetchFarms,
   fetchFarmDetails,
   clearSelectedFarm,
+  selectFarms,
   selectSelectedFarm,
   selectFarmsDetailsLoading,
   selectFarmsError,
@@ -17,12 +20,18 @@ import CameraPage from "@/components/streaming/StreamComponent";
 
 function LivePage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { openModal } = useModal();
   const dispatch = useDispatch();
 
+  const farms = useSelector(selectFarms);
   const selectedFarm = useSelector(selectSelectedFarm);
   const loading = useSelector(selectFarmsDetailsLoading);
   const error = useSelector(selectFarmsError);
+
+  useEffect(() => {
+    dispatch(fetchFarms());
+  }, [dispatch]);
 
   useEffect(() => {
     if (id) {
@@ -32,6 +41,25 @@ function LivePage() {
       dispatch(clearSelectedFarm());
     };
   }, [id, dispatch]);
+
+  const currentFarmIndex = Array.isArray(farms)
+    ? farms.findIndex((f) => String(f.id) === String(id))
+    : -1;
+  const hasPrevFarm = currentFarmIndex > 0;
+  const hasNextFarm =
+    currentFarmIndex !== -1 && currentFarmIndex < farms.length - 1;
+
+  const handlePrevFarm = () => {
+    if (!hasPrevFarm) return;
+    const prevFarm = farms[currentFarmIndex - 1];
+    navigate(`/live/${prevFarm.id}`, { replace: true });
+  };
+
+  const handleNextFarm = () => {
+    if (!hasNextFarm) return;
+    const nextFarm = farms[currentFarmIndex + 1];
+    navigate(`/live/${nextFarm.id}`, { replace: true });
+  };
 
   const isWrongFarm =
     Boolean(selectedFarm?.id) &&
@@ -90,6 +118,38 @@ function LivePage() {
           />
         </div>
         <CameraPage farm={selectedFarm} />
+        {farms.length > 1 && currentFarmIndex !== -1 && (
+          <div className="col-span-2 lg:col-span-8 lg:col-start-3 flex items-center justify-between gap-3 bg-white/5 border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 text-white">
+            <button
+              type="button"
+              onClick={handlePrevFarm}
+              disabled={!hasPrevFarm}
+              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-primary text-white text-xs sm:text-sm font-bold transition-all cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <ChevronRight className="w-4 h-4" />
+              <span>السابق</span>
+            </button>
+
+            <div className="flex flex-col items-center text-center min-w-0">
+              <span className="text-xs sm:text-sm font-bold text-white truncate max-w-[160px] sm:max-w-xs">
+                {selectedFarm?.name}
+              </span>
+              <span className="text-[11px] text-gray-400">
+                {currentFarmIndex + 1} / {farms.length}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNextFarm}
+              disabled={!hasNextFarm}
+              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-primary text-white text-xs sm:text-sm font-bold transition-all cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span>التالي</span>
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          </div>
+        )}
         <button
           onClick={() =>
             openModal(ChooseSheepModel, {
