@@ -11,6 +11,7 @@ import OrderSNotes from "../components/confirm order/OrderSNotes";
 import OrgInfo from "../components/confirm order/OrgInfo";
 import OrderSummary from "../components/confirm order/payement methods/OrderSummary";
 import PayementMethods from "../components/confirm order/PayementMethods";
+import CartTitle from "@/components/confirm order/CartTitle";
 
 function ConfirmOrder() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -104,24 +105,27 @@ function ConfirmOrder() {
   }
 
   return (
-    <main className="app-container text-primary pt-30">
-      <OrgInfo />
-      <OrderItemsDetails />
-      <ChargingTypes
-        setCurrentType={handleMethodChange}
-        currentType={currentType}
-        subMethods={currentSubMethods}
-        deliveryMethods={deliveryMethods}
-      />
-      <DeliveryMethods
-        subMethods={currentSubMethods}
-        currentSubMethod={currentSubMethod}
-        setCurrentSubMethod={handleSubMethodChange}
-      />
-      <PayementMethods />
-      <OrderSummary />
-      <OrderSNotes />
-    </main>
+    <>
+      <CartTitle className="pt-30" />
+      <main className="app-container text-primary pt-30">
+        <OrgInfo />
+        <OrderItemsDetails />
+        <ChargingTypes
+          setCurrentType={handleMethodChange}
+          currentType={currentType}
+          subMethods={currentSubMethods}
+          deliveryMethods={deliveryMethods}
+        />
+        <DeliveryMethods
+          subMethods={currentSubMethods}
+          currentSubMethod={currentSubMethod}
+          setCurrentSubMethod={handleSubMethodChange}
+        />
+        <PayementMethods />
+        <OrderSummary />
+        <OrderSNotes />
+      </main>
+    </>
   );
 }
 
