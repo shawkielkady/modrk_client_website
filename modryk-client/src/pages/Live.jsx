@@ -34,6 +34,7 @@ function LivePage() {
   }, [dispatch]);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     if (id) {
       dispatch(fetchFarmDetails(id));
     }
@@ -66,6 +67,9 @@ function LivePage() {
     Boolean(id) &&
     String(selectedFarm.id) !== String(id);
 
+  const isLoadingFarm = loading || !selectedFarm || isWrongFarm;
+  const showFarmNav = farms.length > 1 && currentFarmIndex !== -1;
+
   if (error && (!selectedFarm || isWrongFarm) && !loading) {
     return (
       <main className="min-h-screen bg-black pt-25 flex items-center justify-center">
@@ -78,26 +82,6 @@ function LivePage() {
           >
             إعادة المحاولة
           </button>
-        </div>
-      </main>
-    );
-  }
-
-  if (loading || !selectedFarm || isWrongFarm) {
-    return (
-      <main className="min-h-screen bg-black pt-25 flex items-center justify-center">
-        <div className="flex flex-col items-center justify-center gap-4 text-white">
-          <div className="relative w-16 h-16 flex items-center justify-center">
-            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-primary border-r-secondary animate-spin" />
-            <img
-              src={modrykLogo}
-              alt="Modrek"
-              className="w-9 h-9 object-contain animate-pulse"
-            />
-          </div>
-          <p className="text-base sm:text-lg font-bold text-gray-200">
-            جاري تحميل البث المباشر...
-          </p>
         </div>
       </main>
     );
@@ -117,8 +101,18 @@ function LivePage() {
             className="w-14 sm:w-20 lg:w-28 object-contain"
           />
         </div>
-        <CameraPage farm={selectedFarm} />
-        {farms.length > 1 && currentFarmIndex !== -1 && (
+        <CameraPage
+          farm={isWrongFarm ? null : selectedFarm}
+          isFarmLoading={isLoadingFarm}
+          onPrevFarm={handlePrevFarm}
+          onNextFarm={handleNextFarm}
+          hasPrevFarm={hasPrevFarm}
+          hasNextFarm={hasNextFarm}
+          showFarmNav={showFarmNav}
+          currentFarmIndex={currentFarmIndex}
+          totalFarms={farms.length}
+        />
+        {showFarmNav && (
           <div className="col-span-2 lg:col-span-8 lg:col-start-3 flex items-center justify-between gap-3 bg-white/5 border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 text-white">
             <button
               type="button"

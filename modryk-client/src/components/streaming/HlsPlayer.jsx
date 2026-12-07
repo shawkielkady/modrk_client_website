@@ -8,6 +8,7 @@ export default function HlsPlayer({
   muted = true,
   controls = true,
   playsInline = true,
+  isFullscreen = false,
   className = "",
 }) {
   const videoRef = useRef(null);
@@ -184,7 +185,9 @@ export default function HlsPlayer({
 
   return (
     <div
-      className={`relative w-full h-full min-h-[280px] sm:min-h-[400px] flex items-center justify-center bg-black ${className}`}
+      className={`relative w-full h-full ${
+        isFullscreen ? "min-h-screen" : "min-h-[280px] sm:min-h-[400px]"
+      } flex items-center justify-center bg-black ${className}`}
     >
       {loading && !error && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/60 text-white pointer-events-none">
@@ -215,10 +218,13 @@ export default function HlsPlayer({
       <video
         ref={videoRef}
         controls={controls}
+        controlsList="nofullscreen"
         autoPlay={autoPlay}
         muted={muted}
         playsInline={playsInline}
-        className="w-full h-auto max-h-[75vh] object-contain bg-black"
+        className={`w-full object-contain bg-black ${
+          isFullscreen ? "h-full max-h-screen" : "h-auto max-h-[75vh]"
+        }`}
       />
     </div>
   );

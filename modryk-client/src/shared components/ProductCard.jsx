@@ -35,20 +35,32 @@ export default function ProductCard({ farm }) {
   return (
     <div className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md">
       {hasImage ? (
-        <img
-          src={farm.image}
-          alt={farm.breed}
-          className="w-full h-full object-cover z-1"
-        />
+        <Link
+          to={`/live/${farm.id}`}
+          type="button"
+          className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md"
+        >
+          <img
+            src={farm.image}
+            alt={farm.breed}
+            className="w-full h-full object-cover z-1"
+          />
+        </Link>
       ) : hasVideo ? (
-        <video
-          src={farm.video}
-          autoPlay
-          muted
-          loop
-          playsInline
-          className="w-full h-full object-cover z-1"
-        />
+        <Link
+          to={`/live/${farm.id}`}
+          type="button"
+          className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md"
+        >
+          <video
+            src={farm.video}
+            autoPlay
+            muted
+            loop
+            playsInline
+            className="w-full h-full object-cover z-1"
+          />
+        </Link>
       ) : null}
 
       {/* Top bar */}
@@ -81,7 +93,10 @@ export default function ProductCard({ farm }) {
       </div>
 
       {/* Bottom details */}
-      <div className="absolute bottom-0 w-full">
+      <div
+        onClick={handleOpenOrgModal}
+        className="absolute bottom-0 w-full cursor-pointer"
+      >
         <div className="bg-[#1545548A] px-2 w-full h-[70px] pt-1">
           <div className="flex justify-between items-center gap-2 text-white">
             <div

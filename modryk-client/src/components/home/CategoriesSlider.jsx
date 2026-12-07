@@ -8,12 +8,14 @@ import {
   selectFarmTypes,
   selectFarmTypesLoading,
 } from "../../data/general/generalSlice";
+import { selectSelectedBreedId } from "../../data/farms/farmsSlice";
 
 export default function CategoriesSlider() {
   const { t } = useTranslation();
   const containerRef = useRef(null);
   const categories = useSelector(selectFarmTypes);
   const loading = useSelector(selectFarmTypesLoading);
+  const selectedCategoryId = useSelector(selectSelectedBreedId);
 
   const scrollByAmount = (direction) => {
     const el = containerRef.current;
@@ -55,9 +57,16 @@ export default function CategoriesSlider() {
             ))
           ) : (
             <>
-              <CategoryCard isAll={true} />
+              <CategoryCard
+                isAll={true}
+                isSelected={selectedCategoryId === null}
+              />
               {categories.map((category) => (
-                <CategoryCard key={category.id} category={category} />
+                <CategoryCard
+                  key={category.id}
+                  category={category}
+                  isSelected={String(selectedCategoryId) === String(category.id)}
+                />
               ))}
             </>
           )}

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import "./App.css";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import Header from "./shared components/header";
 import Footer from "./shared components/Footer";
 import BottomNavBar from "./shared components/BottomNavBar";
@@ -22,6 +22,11 @@ import TrackingOrder from "./pages/TrackingOrder";
 
 function App() {
   const dispatch = useDispatch();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   useEffect(() => {
     dispatch(fetchMasterData());

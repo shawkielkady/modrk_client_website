@@ -75,7 +75,7 @@ export default function BottomNavBar() {
       {/* Slide-up "More" Menu Sheet */}
       {isMoreOpen && (
         <div
-          className="fixed bottom-20 left-4 right-4 max-w-md mx-auto z-50 bg-white rounded-3xl shadow-2xl border border-gray-100 p-5 space-y-4 animate-slideUp text-right"
+          className="fixed bottom-24 left-4 right-4 max-w-md mx-auto z-50 bg-white rounded-3xl shadow-2xl border border-gray-100 p-5 space-y-4 animate-slideUp text-right"
           dir="rtl"
         >
           {/* Header */}
@@ -196,7 +196,7 @@ export default function BottomNavBar() {
         dir="rtl"
         aria-label="التنقل السفلي"
       >
-        <div className="max-w-md sm:max-w-lg md:max-w-xl mx-auto px-3 sm:px-6 h-16 sm:h-18 flex items-center justify-between relative">
+        <div className="max-w-md sm:max-w-lg md:max-w-xl mx-auto px-3 sm:px-6 h-20 sm:h-22 flex items-center justify-between relative">
           {/* 1. الرئيسية */}
           <Link
             to="/"
@@ -208,11 +208,11 @@ export default function BottomNavBar() {
             }`}
           >
             <House
-              className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform ${
+              className={`w-6 h-6 sm:w-7 sm:h-7 transition-transform ${
                 isHomeActive ? "scale-105 stroke-[2.2]" : "stroke-[1.75]"
               }`}
             />
-            <span className="text-[11px] sm:text-xs mt-1">الرئيسية</span>
+            <span className="text-xs sm:text-sm mt-1">الرئيسية</span>
           </Link>
 
           {/* 2. اعرف اكثر */}
@@ -226,11 +226,11 @@ export default function BottomNavBar() {
             }`}
           >
             <FileText
-              className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform ${
+              className={`w-6 h-6 sm:w-7 sm:h-7 transition-transform ${
                 isAboutActive ? "scale-105 stroke-[2.2]" : "stroke-[1.75]"
               }`}
             />
-            <span className="text-[11px] sm:text-xs mt-1">اعرف اكثر</span>
+            <span className="text-xs sm:text-sm mt-1">اعرف اكثر</span>
           </Link>
 
           {/* 3. طلباتي (Floating Center Circular Button) */}
@@ -238,13 +238,13 @@ export default function BottomNavBar() {
             <Link
               to="/orders"
               onClick={() => setIsMoreOpen(false)}
-              className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-primary hover:bg-[#154554] active:scale-95 text-white flex flex-col items-center justify-center border-4 border-white shadow-lg shadow-primary/30 transition-all duration-200 cursor-pointer -translate-y-4 ${
+              className={`w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-primary hover:bg-[#154554] active:scale-95 text-white flex flex-col items-center justify-center border-4 border-white shadow-lg shadow-primary/30 transition-all duration-200 cursor-pointer -translate-y-5 ${
                 isOrdersActive ? "ring-4 ring-secondary/40 scale-105" : ""
               }`}
               aria-label="طلباتي"
             >
-              <ClipboardList className="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2]" />
-              <span className="text-[10px] sm:text-[11px] font-bold text-white leading-tight mt-0.5">
+              <ClipboardList className="w-6 h-6 sm:w-7 sm:h-7 text-white stroke-[2]" />
+              <span className="text-xs sm:text-[13px] font-bold text-white leading-tight mt-0.5">
                 طلباتي
               </span>
             </Link>
@@ -262,17 +262,17 @@ export default function BottomNavBar() {
           >
             <div className="relative">
               <ShoppingCart
-                className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform ${
+                className={`w-6 h-6 sm:w-7 sm:h-7 transition-transform ${
                   isCartActive ? "scale-105 stroke-[2.2]" : "stroke-[1.75]"
                 }`}
               />
               {cartItemsCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-secondary text-white text-[10px] min-w-4 h-4 px-1 rounded-full flex items-center justify-center font-bold shadow-xs">
+                <span className="absolute -top-1.5 -right-2 bg-secondary text-white text-[11px] min-w-5 h-5 px-1 rounded-full flex items-center justify-center font-bold shadow-xs">
                   {cartItemsCount}
                 </span>
               )}
             </div>
-            <span className="text-[11px] sm:text-xs mt-1">السلة</span>
+            <span className="text-xs sm:text-sm mt-1">السلة</span>
           </Link>
 
           {/* 5. المزيد */}
@@ -286,11 +286,11 @@ export default function BottomNavBar() {
             }`}
           >
             <MoreHorizontal
-              className={`w-5 h-5 sm:w-6 sm:h-6 transition-transform ${
+              className={`w-6 h-6 sm:w-7 sm:h-7 transition-transform ${
                 isMoreOpen ? "scale-105 stroke-[2.5]" : "stroke-[2]"
               }`}
             />
-            <span className="text-[11px] sm:text-xs mt-1">المزيد</span>
+            <span className="text-xs sm:text-sm mt-1">المزيد</span>
           </button>
         </div>
       </nav>

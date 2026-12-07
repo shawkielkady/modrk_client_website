@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useSelector } from "react-redux";
 import {
   VideoOff,
@@ -6,6 +6,10 @@ import {
   Loader2,
   RefreshCw,
   Camera,
+  Maximize2,
+  Minimize2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { selectSelectedFarm } from "../../data/farms/farmsSlice";
 import {
@@ -34,7 +38,7 @@ function generateViewerId() {
  * and automatic cleanup for a specific camera.
  * Keyed by `${cameraId}-${rtspUrl}` to guarantee complete teardown when regions/cameras switch.
  */
-function ActiveCameraStream({ farmId, cameraId, rtspUrl }) {
+function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false }) {
   const [hlsUrl, setHlsUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -150,7 +154,7 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl }) {
   }
 
   if (hlsUrl) {
-    return <HlsPlayer src={hlsUrl} />;
+    return <HlsPlayer src={hlsUrl} isFullscreen={isFullscreen} />;
   }
 
   return null;
@@ -163,9 +167,93 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl }) {
  * - 1 camera: plays stream directly.
  * - N cameras (>1): renders camera switcher tabs allowing seamless switching between streams.
  */
-function CameraPage({ farm: propFarm }) {
+function CameraPage({
+  farm: propFarm,
+  isFarmLoading = false,
+  onPrevFarm,
+  onNextFarm,
+  hasPrevFarm = false,
+  hasNextFarm = false,
+  showFarmNav = false,
+  currentFarmIndex = -1,
+  totalFarms = 0,
+}) {
   const storeFarm = useSelector(selectSelectedFarm);
   const currentFarm = propFarm !== undefined ? propFarm : storeFarm;
+
+  const fullscreenRef = useRef(null);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isCssFullscreen, setIsCssFullscreen] = useState(false);
+  const isFullscreen = isNativeFullscreen || isCssFullscreen;
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const fsEl =
+        document.fullscreenElement || document.webkitFullscreenElement;
+      const active = Boolean(fsEl && fsEl === fullscreenRef.current);
+      setIsNativeFullscreen(active);
+      if (!active) {
+        try {
+          screen.orientation?.unlock?.();
+        } catch {
+          // Ignore on unsupported browsers
+        }
+      }
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange,
+      );
+    };
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const el = fullscreenRef.current;
+    if (!el) return;
+
+    if (isFullscreen) {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        try {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        } catch {
+          // Ignore exit errors
+        }
+      }
+      setIsCssFullscreen(false);
+      try {
+        screen.orientation?.unlock?.();
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+
+    try {
+      if (el.requestFullscreen) {
+        await el.requestFullscreen();
+        try {
+          await screen.orientation?.lock?.("landscape");
+        } catch {
+          // Orientation lock not supported on all devices
+        }
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      } else {
+        setIsCssFullscreen(true);
+      }
+    } catch {
+      setIsCssFullscreen(true);
+    }
+  }, [isFullscreen]);
 
   // Extract all valid cameras from live_urls dynamically
   const cameras = Array.isArray(currentFarm?.live_urls)
@@ -191,8 +279,80 @@ function CameraPage({ farm: propFarm }) {
   const hasValidCamera = Boolean(activeCamera);
 
   return (
-    <div className="col-span-2 lg:col-span-8 lg:col-start-3 lg:row-start-1 lg:row-span-2 relative w-full rounded-2xl overflow-hidden bg-black shadow-2xl flex items-center justify-center min-h-[280px] sm:min-h-[400px]">
-      {!hasValidCamera ? (
+    <div
+      ref={fullscreenRef}
+      className={
+        isCssFullscreen
+          ? "fixed inset-0 z-[9999] w-screen h-screen bg-black flex items-center justify-center overflow-hidden"
+          : isNativeFullscreen
+            ? "relative w-screen h-screen bg-black flex items-center justify-center overflow-hidden"
+            : "col-span-2 lg:col-span-8 lg:col-start-3 lg:row-start-1 lg:row-span-2 relative w-full rounded-2xl overflow-hidden bg-black shadow-2xl flex items-center justify-center min-h-[280px] sm:min-h-[400px]"
+      }
+    >
+      {/* Fullscreen / Landscape Toggle Button */}
+      <button
+        type="button"
+        onClick={toggleFullscreen}
+        aria-label={isFullscreen ? "تصغير البث" : "تكبير البث"}
+        title={isFullscreen ? "تصغير البث" : "تكبير البث"}
+        className="absolute top-3 start-3 z-30 flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-black/70 hover:bg-primary text-white border border-white/15 backdrop-blur-md shadow-lg transition-all cursor-pointer"
+      >
+        {isFullscreen ? (
+          <Minimize2 className="w-4 h-4 sm:w-5 sm:h-5" />
+        ) : (
+          <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5" />
+        )}
+      </button>
+
+      {/* Farm Name & Counter in Fullscreen */}
+      {isFullscreen && currentFarm?.name && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/70 border border-white/15 backdrop-blur-md text-white text-xs sm:text-sm font-bold shadow-lg pointer-events-none">
+          <span className="truncate max-w-[180px] sm:max-w-xs">
+            {currentFarm.name}
+          </span>
+          {showFarmNav && currentFarmIndex !== -1 && (
+            <span className="text-gray-300 text-[11px]">
+              ({currentFarmIndex + 1} / {totalFarms})
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Prev / Next Farm Buttons shown in Fullscreen / Landscape */}
+      {isFullscreen && showFarmNav && (
+        <>
+          <button
+            type="button"
+            onClick={onPrevFarm}
+            disabled={!hasPrevFarm}
+            aria-label="المزرعة السابقة"
+            className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-full bg-black/70 hover:bg-primary text-white border border-white/20 backdrop-blur-md text-xs sm:text-sm font-bold shadow-xl transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span className="hidden sm:inline">السابق</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onNextFarm}
+            disabled={!hasNextFarm}
+            aria-label="المزرعة التالية"
+            className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-full bg-black/70 hover:bg-primary text-white border border-white/20 backdrop-blur-md text-xs sm:text-sm font-bold shadow-xl transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <span className="hidden sm:inline">التالي</span>
+            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+        </>
+      )}
+
+      {isFarmLoading ? (
+        <div className="flex flex-col items-center justify-center gap-3 p-6 text-white">
+          <Loader2 className="w-10 h-10 animate-spin text-primary" />
+          <span className="text-xs sm:text-sm text-gray-300 font-bold">
+            جاري تحميل بيانات المزرعة...
+          </span>
+        </div>
+      ) : !hasValidCamera ? (
         <div className="flex flex-col items-center justify-center p-6 text-center gap-2">
           <VideoOff className="w-12 h-12 text-gray-500 mb-1" />
           <h3 className="text-white text-base sm:text-lg font-semibold">
@@ -234,6 +394,7 @@ function CameraPage({ farm: propFarm }) {
             farmId={currentFarm.id}
             cameraId={activeCamera.id}
             rtspUrl={activeCamera.url}
+            isFullscreen={isFullscreen}
           />
         </>
       )}
