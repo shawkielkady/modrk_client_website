@@ -107,7 +107,7 @@ function ConfirmOrder() {
   return (
     <>
       <CartTitle className="pt-30" />
-      <main className="app-container text-primary pt-30">
+      <main className="app-container text-primary ">
         <OrgInfo />
         <OrderItemsDetails />
         <ChargingTypes

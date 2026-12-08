@@ -9,7 +9,7 @@ function SingleType({ mainImg, text, value, currentType, setCurrentType }) {
     cursor-pointer rounded-2xl p-3 transition-all duration-300
     ${
       isActive()
-        ? "bg-primary/10 border-2 border-primary shadow-lg shadow-primary/20 scale-[1.03]"
+        ? "bg-primary shadow-lg shadow-primary/20 scale-[1.03]"
         : "bg-transparent border-2 border-transparent hover:bg-gray-100"
     }
   `}
@@ -27,16 +27,17 @@ function SingleType({ mainImg, text, value, currentType, setCurrentType }) {
           <img
             src={mainImg}
             alt={text || ""}
-            className={`h-10 w-10 transition-transform duration-300 ${
-              isActive() ? "scale-110" : ""
-            }`}
+            className={`
+    h-10 w-10 transition-all duration-300
+    ${isActive() ? "scale-110 brightness-0 invert" : ""}
+  `}
           />
         )}
       </div>
 
       <p
         className={`text-center font-bold text-md md:text-2xl transition-colors duration-300 ${
-          isActive() ? "text-primary" : "text-gray-700"
+          isActive() ? "text-white" : "text-gray-700"
         }`}
       >
         {text}
