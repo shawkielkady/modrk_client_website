@@ -67,6 +67,12 @@ function LivePage() {
     Boolean(id) &&
     String(selectedFarm.id) !== String(id);
 
+  const handleOpenChooseSheep = () => {
+    openModal(ChooseSheepModel, {
+      modalClassName: "bg-primary text-white max-w-[580px]",
+    });
+  };
+
   const isLoadingFarm = loading || !selectedFarm || isWrongFarm;
   const showFarmNav = farms.length > 1 && currentFarmIndex !== -1;
 
@@ -111,6 +117,7 @@ function LivePage() {
           showFarmNav={showFarmNav}
           currentFarmIndex={currentFarmIndex}
           totalFarms={farms.length}
+          onChooseSheep={handleOpenChooseSheep}
         />
         {showFarmNav && (
           <div className="col-span-2 lg:col-span-8 lg:col-start-3 flex items-center justify-between gap-3 bg-white/5 border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 text-white">
@@ -145,11 +152,7 @@ function LivePage() {
           </div>
         )}
         <button
-          onClick={() =>
-            openModal(ChooseSheepModel, {
-              modalClassName: "bg-primary text-white max-w-[580px]",
-            })
-          }
+          onClick={handleOpenChooseSheep}
           type="button"
           className="btn btn-primary col-span-2 lg:col-start-1 lg:row-start-2 lg:self-end w-full text-sm xl:text-base cursor-pointer hover:opacity-90 transition-all"
         >

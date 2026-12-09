@@ -177,6 +177,7 @@ function CameraPage({
   showFarmNav = false,
   currentFarmIndex = -1,
   totalFarms = 0,
+  onChooseSheep,
 }) {
   const storeFarm = useSelector(selectSelectedFarm);
   const currentFarm = propFarm !== undefined ? propFarm : storeFarm;
@@ -212,28 +213,32 @@ function CameraPage({
     };
   }, []);
 
+  const exitFullscreen = useCallback(async () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      try {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      } catch {
+        // Ignore exit errors
+      }
+    }
+    setIsCssFullscreen(false);
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   const toggleFullscreen = useCallback(async () => {
     const el = fullscreenRef.current;
     if (!el) return;
 
     if (isFullscreen) {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
-        try {
-          if (document.exitFullscreen) {
-            await document.exitFullscreen();
-          } else if (document.webkitExitFullscreen) {
-            document.webkitExitFullscreen();
-          }
-        } catch {
-          // Ignore exit errors
-        }
-      }
-      setIsCssFullscreen(false);
-      try {
-        screen.orientation?.unlock?.();
-      } catch {
-        // Ignore
-      }
+      await exitFullscreen();
       return;
     }
 
@@ -253,7 +258,12 @@ function CameraPage({
     } catch {
       setIsCssFullscreen(true);
     }
-  }, [isFullscreen]);
+  }, [isFullscreen, exitFullscreen]);
+
+  const handleChooseSheepInFullscreen = useCallback(async () => {
+    await exitFullscreen();
+    onChooseSheep?.();
+  }, [exitFullscreen, onChooseSheep]);
 
   // Extract all valid cameras from live_urls dynamically
   const cameras = Array.isArray(currentFarm?.live_urls)
@@ -343,6 +353,17 @@ function CameraPage({
             <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </>
+      )}
+
+      {/* Choose Sheep button shown in Fullscreen / Landscape */}
+      {isFullscreen && onChooseSheep && !isFarmLoading && (
+        <button
+          type="button"
+          onClick={handleChooseSheepInFullscreen}
+          className="absolute bottom-14 sm:bottom-16 left-1/2 -translate-x-1/2 z-30 btn btn-primary px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold text-white shadow-xl border border-white/20 cursor-pointer hover:opacity-90 transition-all"
+        >
+          اختر الاغنام
+        </button>
       )}
 
       {isFarmLoading ? (
