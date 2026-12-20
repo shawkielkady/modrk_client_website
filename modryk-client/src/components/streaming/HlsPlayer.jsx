@@ -11,6 +11,9 @@ export default function HlsPlayer({
   playsInline = true,
   isFullscreen = false,
   hideInternalLoader = false,
+  hideErrorOverlay = false,
+  compact = false,
+  videoClassName = "",
   onLoadStateChange,
   className = "",
 }) {
@@ -291,7 +294,11 @@ export default function HlsPlayer({
   return (
     <div
       className={`relative w-full h-full ${
-        isFullscreen ? "min-h-0" : "min-h-[280px] sm:min-h-[400px]"
+        compact
+          ? ""
+          : isFullscreen
+            ? "min-h-0"
+            : "min-h-[280px] sm:min-h-[400px]"
       } flex items-center justify-center bg-black ${className}`}
     >
       {!hideInternalLoader && loading && !error && (
@@ -300,7 +307,7 @@ export default function HlsPlayer({
         </div>
       )}
 
-      {error && (
+      {error && !hideErrorOverlay && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/90 text-white p-6 text-center">
           <AlertCircle className="w-10 h-10 text-red-400" />
           <p className="text-sm sm:text-base font-bold text-red-200 max-w-md">
@@ -324,9 +331,14 @@ export default function HlsPlayer({
         autoPlay={autoPlay}
         muted={muted}
         playsInline={playsInline}
-        className={`w-full object-contain bg-black transition-opacity duration-200 ${
-          isFullscreen ? "h-full max-h-full" : "h-auto max-h-[75vh]"
-        } ${loading && !hasRenderedFrame ? "opacity-0" : "opacity-100"}`}
+        className={`${
+          videoClassName ||
+          `w-full object-contain ${
+            isFullscreen ? "h-full max-h-full" : "h-auto max-h-[75vh]"
+          }`
+        } bg-black transition-opacity duration-200 ${
+          loading && !hasRenderedFrame ? "opacity-0" : "opacity-100"
+        }`}
       />
     </div>
   );

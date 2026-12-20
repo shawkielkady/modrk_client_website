@@ -1,20 +1,62 @@
-import { EllipsisVertical, MessageSquareText } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { EllipsisVertical, Loader2, MessageSquareText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
+import { Link } from "react-router-dom";
 
 import StarRating from "./StarsRatings";
 import { useModal } from "./model/ModelContext";
 import OrgDetailsModal from "../components/home/OrgDetailsModel";
+import CardLivePreview, {
+  extractFarmLiveSource,
+} from "../components/streaming/CardLivePreview";
 import { fetchFarmDetails, fetchFarmRatings } from "../data/farms/farmsSlice";
 
 import tamaraBadge from "../../assets/tamaraitemcard.png";
 import currencyIcon from "../../assets/currency.png";
-import { Link } from "react-router-dom";
+import modrykLogo from "../../assets/modryklogo.png";
 
 export default function ProductCard({ farm }) {
   const { t } = useTranslation();
   const { openModal } = useModal();
   const dispatch = useDispatch();
+
+  const [isHoverStreaming, setIsHoverStreaming] = useState(false);
+  const [isLiveReady, setIsLiveReady] = useState(false);
+  const [hasLiveError, setHasLiveError] = useState(false);
+  const hoverTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current);
+      }
+    };
+  }, []);
+
+  const liveSource = extractFarmLiveSource(farm);
+
+  const handleMouseEnter = () => {
+    if (!liveSource) return;
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+    }
+    hoverTimerRef.current = setTimeout(() => {
+      setHasLiveError(false);
+      setIsLiveReady(false);
+      setIsHoverStreaming(true);
+    }, 300);
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setIsHoverStreaming(false);
+    setIsLiveReady(false);
+    setHasLiveError(false);
+  };
 
   const handleOpenOrgModal = () => {
     if (farm?.id) {
@@ -30,41 +72,61 @@ export default function ProductCard({ farm }) {
   };
 
   const hasImage = Boolean(farm?.image && farm.image !== "null");
-  const hasVideo = Boolean(farm?.video && farm.video !== "null");
 
   return (
-    <div className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md">
-      {hasImage ? (
-        <Link
-          to={`/live/${farm.id}`}
-          type="button"
-          className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md"
-        >
+    <div
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md"
+    >
+      <Link to={`/live/${farm.id}`} className="block relative w-full h-full">
+        {hasImage ? (
           <img
             src={farm.image}
-            alt={farm.breed}
-            className="w-full h-full object-cover z-1"
+            alt={farm.breed || farm.name || ""}
+            className="w-full h-full object-cover"
           />
-        </Link>
-      ) : hasVideo ? (
-        <Link
-          to={`/live/${farm.id}`}
-          type="button"
-          className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md"
-        >
-          <video
-            src={farm.video}
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="w-full h-full object-cover z-1"
-          />
-        </Link>
-      ) : null}
+        ) : (
+          <div className="w-full h-full bg-[#123340] flex items-center justify-center pb-20">
+            <img
+              src={modrykLogo}
+              alt={farm.name || "Modrk"}
+              className="w-24 h-24 object-contain opacity-90"
+            />
+          </div>
+        )}
+
+        {isHoverStreaming && liveSource && !hasLiveError && (
+          <div
+            className={`absolute inset-0 z-10 transition-opacity duration-300 ${
+              isLiveReady ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
+          >
+            <CardLivePreview
+              farmId={farm.id}
+              cameraId={liveSource.cameraId}
+              rtspUrl={liveSource.rtspUrl}
+              directHlsUrl={liveSource.directHlsUrl}
+              onStatusChange={({ ready, error }) => {
+                setIsLiveReady(ready);
+                if (error) setHasLiveError(true);
+              }}
+            />
+          </div>
+        )}
+
+        {isHoverStreaming && liveSource && !isLiveReady && !hasLiveError && (
+          <div className="absolute inset-0 z-15 flex items-center justify-center pointer-events-none">
+            <span className="bg-black/65 backdrop-blur-xs text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>جاري تشغيل البث...</span>
+            </span>
+          </div>
+        )}
+      </Link>
 
       {/* Top bar */}
-      <div className="absolute w-full flex cursor-pointer justify-between z-2 top-2 text-black px-4">
+      <div className="absolute w-full flex cursor-pointer justify-between z-20 top-2 text-black px-4">
         <button
           type="button"
           onClick={handleOpenOrgModal}
@@ -95,7 +157,7 @@ export default function ProductCard({ farm }) {
       {/* Bottom details */}
       <div
         onClick={handleOpenOrgModal}
-        className="absolute bottom-0 w-full cursor-pointer"
+        className="absolute bottom-0 w-full cursor-pointer z-20"
       >
         <div className="bg-[#1545548A] px-2 w-full h-[70px] pt-1">
           <div className="flex justify-between items-center gap-2 text-white">
