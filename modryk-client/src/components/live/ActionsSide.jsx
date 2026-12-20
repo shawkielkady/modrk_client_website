@@ -1,19 +1,19 @@
 import { useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
-function ActionsSide() {
+function ActionsSide({ onClick, className = "", ariaLabel = "رجوع" }) {
   const navigate = useNavigate();
+
+  const handleClick = onClick || (() => navigate(-1));
 
   return (
     <button
       type="button"
-      onClick={() => navigate(-1)}
-      aria-label="Back"
-      className="col-span-1 lg:col-span-2 lg:col-start-1 lg:row-start-1
-                    self-start justify-self-start lg:justify-self-center
-                    text-primary rounded-2xl bg-[#eee] p-3 sm:p-4 text-xl w-fit cursor-pointer hover:bg-gray-200 transition-colors"
+      onClick={handleClick}
+      aria-label={ariaLabel}
+      className={`bg-white text-[#123340] rounded-xl w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center shadow-md hover:bg-gray-100 active:scale-95 transition-all cursor-pointer shrink-0 ${className}`}
     >
-      <ArrowRight />
+      <ArrowRight className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2.5} />
     </button>
   );
 }

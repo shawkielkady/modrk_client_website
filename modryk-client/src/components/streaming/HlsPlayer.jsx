@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import Hls from "hls.js";
-import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import CircularStreamLoader from "./CircularStreamLoader";
 
 export default function HlsPlayer({
   src,
@@ -9,17 +10,36 @@ export default function HlsPlayer({
   controls = true,
   playsInline = true,
   isFullscreen = false,
+  hideInternalLoader = false,
+  onLoadStateChange,
   className = "",
 }) {
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
+  const hasPlayedRef = useRef(false);
+  const onLoadStateChangeRef = useRef(onLoadStateChange);
+
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [progress, setProgress] = useState(55);
+  const [hasRenderedFrame, setHasRenderedFrame] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
+  useEffect(() => {
+    onLoadStateChangeRef.current = onLoadStateChange;
+  }, [onLoadStateChange]);
+
   const handleManualRetry = useCallback(() => {
+    hasPlayedRef.current = false;
     setError(null);
     setLoading(true);
+    setProgress(55);
+    setHasRenderedFrame(false);
+    onLoadStateChangeRef.current?.({
+      loading: true,
+      progress: 55,
+      error: null,
+    });
     setRetryKey((prev) => prev + 1);
   }, []);
 
@@ -32,20 +52,87 @@ export default function HlsPlayer({
     let manifestRetries = 0;
     let isCleanedUp = false;
     const MAX_MANIFEST_RETRIES = 6;
+    hasPlayedRef.current = false;
+
+    const notify = (state) => {
+      if (!isCleanedUp) {
+        onLoadStateChangeRef.current?.(state);
+      }
+    };
+
+    const markReady = () => {
+      if (isCleanedUp) return;
+      hasPlayedRef.current = true;
+      setHasRenderedFrame(true);
+      setProgress(100);
+      setLoading(false);
+      setError(null);
+      notify({ loading: false, progress: 100, error: null });
+    };
+
+    const markBuffering = (pct) => {
+      if (isCleanedUp) return;
+      setLoading(true);
+      if (typeof pct === "number") {
+        setProgress(pct);
+        notify({ loading: true, progress: pct, error: null });
+      } else {
+        notify({ loading: true, progress: hasPlayedRef.current ? 85 : 60, error: null });
+      }
+    };
+
+    const markError = (message) => {
+      if (isCleanedUp) return;
+      setError(message);
+      setLoading(false);
+      notify({ loading: false, progress: 0, error: message });
+    };
 
     const handleWaiting = () => {
-      if (!isCleanedUp) setLoading(true);
+      markBuffering(hasPlayedRef.current ? 85 : undefined);
+    };
+
+    const handleStalled = () => {
+      markBuffering(hasPlayedRef.current ? 85 : undefined);
     };
 
     const handlePlaying = () => {
-      if (!isCleanedUp) {
-        setLoading(false);
-        setError(null);
+      markReady();
+    };
+
+    const handleTimeUpdate = () => {
+      if (!hasPlayedRef.current && video.currentTime > 0) {
+        markReady();
+      }
+    };
+
+    const handleCanPlayOrLoadedData = () => {
+      if (isCleanedUp || hasPlayedRef.current) return;
+      if (autoPlay) {
+        video.play().catch(() => {
+          // If autoplay is blocked by the browser, don't trap the loader over a ready frame
+          markReady();
+        });
+      } else {
+        markReady();
       }
     };
 
     video.addEventListener("waiting", handleWaiting);
+    video.addEventListener("stalled", handleStalled);
     video.addEventListener("playing", handlePlaying);
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    video.addEventListener("canplay", handleCanPlayOrLoadedData);
+    video.addEventListener("loadeddata", handleCanPlayOrLoadedData);
+
+    const removeVideoListeners = () => {
+      video.removeEventListener("waiting", handleWaiting);
+      video.removeEventListener("stalled", handleStalled);
+      video.removeEventListener("playing", handlePlaying);
+      video.removeEventListener("timeupdate", handleTimeUpdate);
+      video.removeEventListener("canplay", handleCanPlayOrLoadedData);
+      video.removeEventListener("loadeddata", handleCanPlayOrLoadedData);
+    };
 
     if (Hls.isSupported()) {
       hls = new Hls({
@@ -66,18 +153,39 @@ export default function HlsPlayer({
       });
 
       hlsRef.current = hls;
+      notify({ loading: true, progress: 55, error: null });
       hls.loadSource(src);
       hls.attachMedia(video);
 
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         if (isCleanedUp) return;
         manifestRetries = 0;
-        setLoading(false);
-        setError(null);
+        markBuffering(75);
         if (autoPlay) {
           video.play().catch(() => {
-            // Autoplay might require muted, which is enabled by default
+            // Autoplay might require muted or user interaction; handled on canplay/loadeddata
           });
+        }
+      });
+
+      hls.on(Hls.Events.FRAG_LOADING, () => {
+        if (!isCleanedUp && !hasPlayedRef.current) {
+          setProgress(82);
+          notify({ loading: true, progress: 82, error: null });
+        }
+      });
+
+      hls.on(Hls.Events.FRAG_LOADED, () => {
+        if (!isCleanedUp && !hasPlayedRef.current) {
+          setProgress(92);
+          notify({ loading: true, progress: 92, error: null });
+        }
+      });
+
+      hls.on(Hls.Events.FRAG_BUFFERED, () => {
+        if (!isCleanedUp && !hasPlayedRef.current) {
+          setProgress(92);
+          notify({ loading: true, progress: 92, error: null });
         }
       });
 
@@ -101,7 +209,8 @@ export default function HlsPlayer({
         if (data.details === "manifestLoadError") {
           if (manifestRetries < MAX_MANIFEST_RETRIES) {
             manifestRetries += 1;
-            setLoading(true);
+            const retryProgress = Math.min(72, 55 + manifestRetries * 3);
+            markBuffering(retryProgress);
             retryTimer = setTimeout(() => {
               if (!isCleanedUp && hls) {
                 hls.loadSource(src);
@@ -109,8 +218,9 @@ export default function HlsPlayer({
             }, 1500);
             return;
           }
-          setError("جاري تهيئة البث المباشر على السيرفر... يرجى الانتظار أو إعادة المحاولة");
-          setLoading(false);
+          markError(
+            "جاري تهيئة البث المباشر على السيرفر... يرجى الانتظار أو إعادة المحاولة",
+          );
           return;
         }
 
@@ -126,27 +236,25 @@ export default function HlsPlayer({
           default:
             hls.destroy();
             hlsRef.current = null;
-            setError("حدث خطأ أثناء تشغيل البث المباشر");
-            setLoading(false);
+            markError("حدث خطأ أثناء تشغيل البث المباشر");
             break;
         }
       });
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       // Native Safari / iOS HLS playback
+      notify({ loading: true, progress: 55, error: null });
       video.src = src;
 
       const handleLoadedMetadata = () => {
         if (isCleanedUp) return;
-        setLoading(false);
+        markBuffering(75);
         if (autoPlay) {
           video.play().catch(() => {});
         }
       };
 
       const handleNativeError = () => {
-        if (isCleanedUp) return;
-        setError("تعذر تشغيل البث المباشر في هذا المتصفح");
-        setLoading(false);
+        markError("تعذر تشغيل البث المباشر في هذا المتصفح");
       };
 
       video.addEventListener("loadedmetadata", handleLoadedMetadata);
@@ -155,23 +263,20 @@ export default function HlsPlayer({
       return () => {
         isCleanedUp = true;
         clearTimeout(retryTimer);
-        video.removeEventListener("waiting", handleWaiting);
-        video.removeEventListener("playing", handlePlaying);
+        removeVideoListeners();
         video.removeEventListener("loadedmetadata", handleLoadedMetadata);
         video.removeEventListener("error", handleNativeError);
         video.removeAttribute("src");
         video.load();
       };
     } else {
-      setError("متصفحك لا يدعم تشغيل بث الفيديو المباشر بصيغة HLS");
-      setLoading(false);
+      markError("متصفحك لا يدعم تشغيل بث الفيديو المباشر بصيغة HLS");
     }
 
     return () => {
       isCleanedUp = true;
       clearTimeout(retryTimer);
-      video.removeEventListener("waiting", handleWaiting);
-      video.removeEventListener("playing", handlePlaying);
+      removeVideoListeners();
 
       if (hls) {
         hls.destroy();
@@ -186,15 +291,12 @@ export default function HlsPlayer({
   return (
     <div
       className={`relative w-full h-full ${
-        isFullscreen ? "min-h-screen" : "min-h-[280px] sm:min-h-[400px]"
+        isFullscreen ? "min-h-0" : "min-h-[280px] sm:min-h-[400px]"
       } flex items-center justify-center bg-black ${className}`}
     >
-      {loading && !error && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/60 text-white pointer-events-none">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <span className="text-xs sm:text-sm text-gray-300">
-            جاري تحميل البث المباشر...
-          </span>
+      {!hideInternalLoader && loading && !error && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/75 pointer-events-none">
+          <CircularStreamLoader progress={progress} />
         </div>
       )}
 
@@ -222,9 +324,9 @@ export default function HlsPlayer({
         autoPlay={autoPlay}
         muted={muted}
         playsInline={playsInline}
-        className={`w-full object-contain bg-black ${
-          isFullscreen ? "h-full max-h-screen" : "h-auto max-h-[75vh]"
-        }`}
+        className={`w-full object-contain bg-black transition-opacity duration-200 ${
+          isFullscreen ? "h-full max-h-full" : "h-auto max-h-[75vh]"
+        } ${loading && !hasRenderedFrame ? "opacity-0" : "opacity-100"}`}
       />
     </div>
   );

@@ -3,13 +3,10 @@ import { useSelector } from "react-redux";
 import {
   VideoOff,
   AlertCircle,
-  Loader2,
   RefreshCw,
   Camera,
   Maximize2,
   Minimize2,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { selectSelectedFarm } from "../../data/farms/farmsSlice";
 import {
@@ -19,6 +16,8 @@ import {
   sendHeartbeatApi,
 } from "./streamingApi";
 import HlsPlayer from "./HlsPlayer";
+import CircularStreamLoader from "./CircularStreamLoader";
+import currencyIcon from "../../../assets/currency.png";
 
 /**
  * Generates an alphanumeric unique viewer ID for each viewer session.
@@ -36,17 +35,38 @@ function generateViewerId() {
 /**
  * Inner component managing stream initiation, viewer registration, heartbeat,
  * and automatic cleanup for a specific camera.
- * Keyed by `${cameraId}-${rtspUrl}` to guarantee complete teardown when regions/cameras switch.
+ * Keyed by `${farmId}-${cameraId}-${rtspUrl}` to guarantee complete teardown when regions/cameras switch.
  */
-function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false }) {
+function ActiveCameraStream({
+  farmId,
+  cameraId,
+  rtspUrl,
+  isFullscreen = false,
+  onStreamStatusChange,
+}) {
   const [hlsUrl, setHlsUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retryIndex, setRetryIndex] = useState(0);
 
+  const onStreamStatusChangeRef = useRef(onStreamStatusChange);
+  useEffect(() => {
+    onStreamStatusChangeRef.current = onStreamStatusChange;
+  }, [onStreamStatusChange]);
+
+  const handleHlsLoadState = useCallback((state) => {
+    onStreamStatusChangeRef.current?.(state);
+  }, []);
+
   const handleRetry = useCallback(() => {
     setError(null);
+    setHlsUrl(null);
     setLoading(true);
+    onStreamStatusChangeRef.current?.({
+      loading: true,
+      progress: 35,
+      error: null,
+    });
     setRetryIndex((prev) => prev + 1);
   }, []);
 
@@ -58,6 +78,12 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false })
     const abortController = new AbortController();
     let heartbeatTimer = null;
 
+    onStreamStatusChangeRef.current?.({
+      loading: true,
+      progress: 35,
+      error: null,
+    });
+
     async function initStream() {
       try {
         const streamData = await startStreamApi(
@@ -66,6 +92,11 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false })
         );
 
         if (isCurrent) {
+          onStreamStatusChangeRef.current?.({
+            loading: true,
+            progress: 50,
+            error: null,
+          });
           setHlsUrl(streamData.hlsUrl);
           setLoading(false);
           setError(null);
@@ -89,8 +120,14 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false })
       } catch (err) {
         if (isCurrent && err.name !== "AbortError") {
           console.error("Camera streaming initiation failed:", err);
-          setError(err.message || "تعذر بدء البث المباشر للكاميرا");
+          const message = err.message || "تعذر بدء البث المباشر للكاميرا";
+          setError(message);
           setLoading(false);
+          onStreamStatusChangeRef.current?.({
+            loading: false,
+            progress: 0,
+            error: message,
+          });
         }
       }
     }
@@ -123,14 +160,8 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false })
   }, [farmId, cameraId, rtspUrl, retryIndex]);
 
   if (loading) {
-    return (
-      <div className="relative w-full h-full min-h-[280px] sm:min-h-[400px] flex flex-col items-center justify-center gap-3 bg-black text-white p-4">
-        <Loader2 className="w-9 h-9 animate-spin text-primary" />
-        <span className="text-xs sm:text-sm text-gray-300">
-          جاري الاتصال بكاميرا البث المباشر...
-        </span>
-      </div>
-    );
+    // Unified loader is rendered by CameraPage
+    return null;
   }
 
   if (error) {
@@ -154,7 +185,16 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false })
   }
 
   if (hlsUrl) {
-    return <HlsPlayer src={hlsUrl} isFullscreen={isFullscreen} />;
+    return (
+      <HlsPlayer
+        key={hlsUrl}
+        src={hlsUrl}
+        controls={false}
+        isFullscreen={isFullscreen}
+        hideInternalLoader={true}
+        onLoadStateChange={handleHlsLoadState}
+      />
+    );
   }
 
   return null;
@@ -162,108 +202,18 @@ function ActiveCameraStream({ farmId, cameraId, rtspUrl, isFullscreen = false })
 
 /**
  * CameraPage / StreamComponent
- * Dynamically handles any number of cameras returned in farm.live_urls:
- * - 0 cameras: renders friendly empty state.
- * - 1 camera: plays stream directly.
- * - N cameras (>1): renders camera switcher tabs allowing seamless switching between streams.
+ * Renders the rounded black live video frame matching the Live page design:
+ * - Top overlay info bar (farm color dot, name, type, age, weight, price, camera switcher, live badge, fullscreen toggle)
+ * - Single unified circular percentage loader synchronized with real farm + API + HLS playback state
  */
 function CameraPage({
   farm: propFarm,
   isFarmLoading = false,
-  onPrevFarm,
-  onNextFarm,
-  hasPrevFarm = false,
-  hasNextFarm = false,
-  showFarmNav = false,
-  currentFarmIndex = -1,
-  totalFarms = 0,
-  onChooseSheep,
+  isFullscreen = false,
+  onToggleFullscreen,
 }) {
   const storeFarm = useSelector(selectSelectedFarm);
   const currentFarm = propFarm !== undefined ? propFarm : storeFarm;
-
-  const fullscreenRef = useRef(null);
-  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
-  const [isCssFullscreen, setIsCssFullscreen] = useState(false);
-  const isFullscreen = isNativeFullscreen || isCssFullscreen;
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      const fsEl =
-        document.fullscreenElement || document.webkitFullscreenElement;
-      const active = Boolean(fsEl && fsEl === fullscreenRef.current);
-      setIsNativeFullscreen(active);
-      if (!active) {
-        try {
-          screen.orientation?.unlock?.();
-        } catch {
-          // Ignore on unsupported browsers
-        }
-      }
-    };
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
-    return () => {
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-      document.removeEventListener(
-        "webkitfullscreenchange",
-        handleFullscreenChange,
-      );
-    };
-  }, []);
-
-  const exitFullscreen = useCallback(async () => {
-    if (document.fullscreenElement || document.webkitFullscreenElement) {
-      try {
-        if (document.exitFullscreen) {
-          await document.exitFullscreen();
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        }
-      } catch {
-        // Ignore exit errors
-      }
-    }
-    setIsCssFullscreen(false);
-    try {
-      screen.orientation?.unlock?.();
-    } catch {
-      // Ignore
-    }
-  }, []);
-
-  const toggleFullscreen = useCallback(async () => {
-    const el = fullscreenRef.current;
-    if (!el) return;
-
-    if (isFullscreen) {
-      await exitFullscreen();
-      return;
-    }
-
-    try {
-      if (el.requestFullscreen) {
-        await el.requestFullscreen();
-        try {
-          await screen.orientation?.lock?.("landscape");
-        } catch {
-          // Orientation lock not supported on all devices
-        }
-      } else if (el.webkitRequestFullscreen) {
-        el.webkitRequestFullscreen();
-      } else {
-        setIsCssFullscreen(true);
-      }
-    } catch {
-      setIsCssFullscreen(true);
-    }
-  }, [isFullscreen, exitFullscreen]);
-
-  const handleChooseSheepInFullscreen = useCallback(async () => {
-    await exitFullscreen();
-    onChooseSheep?.();
-  }, [exitFullscreen, onChooseSheep]);
 
   // Extract all valid cameras from live_urls dynamically
   const cameras = Array.isArray(currentFarm?.live_urls)
@@ -274,7 +224,8 @@ function CameraPage({
           cam.id !== null &&
           String(cam.id).trim() !== "" &&
           (!import.meta.env.DEV ||
-            (typeof cam.url === "string" && cam.url.trim().startsWith("rtsp://"))),
+            (typeof cam.url === "string" &&
+              cam.url.trim().startsWith("rtsp://"))),
       )
     : [];
 
@@ -287,108 +238,169 @@ function CameraPage({
     null;
 
   const hasValidCamera = Boolean(activeCamera);
+  const activeStreamKey =
+    !isFarmLoading && hasValidCamera
+      ? `${currentFarm.id}-${activeCamera.id}-${activeCamera.url}`
+      : "idle";
+
+  const [streamStatusState, setStreamStatusState] = useState({
+    key: activeStreamKey,
+    loading: true,
+    progress: 35,
+    error: null,
+  });
+
+  const handleStreamStatusChange = useCallback(
+    (nextState) => {
+      setStreamStatusState((prev) => {
+        const base =
+          prev.key === activeStreamKey
+            ? prev
+            : { key: activeStreamKey, loading: true, progress: 35, error: null };
+        return {
+          ...base,
+          ...nextState,
+          key: activeStreamKey,
+        };
+      });
+    },
+    [activeStreamKey],
+  );
+
+  const effectiveStatus =
+    streamStatusState.key === activeStreamKey
+      ? streamStatusState
+      : { key: activeStreamKey, loading: true, progress: 35, error: null };
+
+  let isStreamLoading = false;
+  let milestone = 0;
+  let softCeiling = 0;
+
+  if (isFarmLoading) {
+    isStreamLoading = true;
+    milestone = 15;
+    softCeiling = 28;
+  } else if (hasValidCamera) {
+    isStreamLoading = effectiveStatus.loading && !effectiveStatus.error;
+    milestone = effectiveStatus.progress;
+    softCeiling = Math.min(96, Math.max(effectiveStatus.progress + 12, 48));
+  }
+
+  const progressKey = isFarmLoading ? "farm-loading" : activeStreamKey;
+  const [progressState, setProgressState] = useState({
+    key: progressKey,
+    value: milestone,
+  });
+
+  const displayProgress =
+    progressState.key === progressKey
+      ? Math.max(progressState.value, milestone)
+      : milestone;
+
+  useEffect(() => {
+    if (!isStreamLoading) return;
+
+    const timer = setInterval(() => {
+      setProgressState((prev) => {
+        const current =
+          prev.key === progressKey
+            ? Math.max(prev.value, milestone)
+            : milestone;
+        if (current >= softCeiling) {
+          return prev.key === progressKey && prev.value === current
+            ? prev
+            : { key: progressKey, value: current };
+        }
+        return { key: progressKey, value: Math.min(softCeiling, current + 1) };
+      });
+    }, 180);
+
+    return () => clearInterval(timer);
+  }, [isStreamLoading, progressKey, milestone, softCeiling]);
+
+  const hasWeightRange =
+    currentFarm?.farm_weight_from !== undefined &&
+    currentFarm?.farm_weight_from !== null &&
+    currentFarm?.farm_weight_to !== undefined &&
+    currentFarm?.farm_weight_to !== null;
+
+  const hasPrice =
+    currentFarm?.average_price !== undefined &&
+    currentFarm?.average_price !== null &&
+    !Number.isNaN(Number(currentFarm.average_price));
+
+  const metadataItems = [];
+  if (currentFarm?.name) {
+    metadataItems.push({ key: "name", content: currentFarm.name });
+  }
+  if (currentFarm?.farm_type) {
+    metadataItems.push({ key: "type", content: currentFarm.farm_type });
+  }
+  if (currentFarm?.age) {
+    metadataItems.push({ key: "age", content: currentFarm.age });
+  }
+  if (hasWeightRange) {
+    metadataItems.push({
+      key: "weight",
+      content: `${currentFarm.farm_weight_from} - ${currentFarm.farm_weight_to} كيلو`,
+    });
+  }
+  if (hasPrice) {
+    metadataItems.push({
+      key: "price",
+      content: (
+        <span className="inline-flex items-center gap-1">
+          <span>{Math.round(Number(currentFarm.average_price))}</span>
+          <img
+            src={currencyIcon}
+            alt="ريال"
+            className="h-3.5 w-3.5 inline-block object-contain"
+          />
+        </span>
+      ),
+    });
+  }
 
   return (
     <div
-      ref={fullscreenRef}
-      className={
-        isCssFullscreen
-          ? "fixed inset-0 z-[9999] w-screen h-screen bg-black flex items-center justify-center overflow-hidden"
-          : isNativeFullscreen
-            ? "relative w-screen h-screen bg-black flex items-center justify-center overflow-hidden"
-            : "col-span-2 lg:col-span-8 lg:col-start-3 lg:row-start-1 lg:row-span-2 relative w-full rounded-2xl overflow-hidden bg-black shadow-2xl flex items-center justify-center min-h-[280px] sm:min-h-[400px]"
-      }
+      className={`relative flex-1 w-full rounded-2xl sm:rounded-3xl bg-black border border-white/10 shadow-2xl overflow-hidden flex flex-col ${
+        isFullscreen ? "h-full min-h-0" : "min-h-[300px] sm:min-h-[440px] lg:min-h-[540px]"
+      }`}
     >
-      {/* Fullscreen / Landscape Toggle Button */}
-      <button
-        type="button"
-        onClick={toggleFullscreen}
-        aria-label={isFullscreen ? "تصغير البث" : "تكبير البث"}
-        title={isFullscreen ? "تصغير البث" : "تكبير البث"}
-        className="absolute top-3 start-3 z-30 flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-black/70 hover:bg-primary text-white border border-white/15 backdrop-blur-md shadow-lg transition-all cursor-pointer"
-      >
-        {isFullscreen ? (
-          <Minimize2 className="w-4 h-4 sm:w-5 sm:h-5" />
-        ) : (
-          <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5" />
-        )}
-      </button>
+      {/* Top Overlay Info Bar */}
+      <div className="bg-[#123340]/85 backdrop-blur-md px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 z-20 shrink-0 border-b border-white/10">
+        {/* RTL Start: Farm color badge + pipe-separated metadata */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 overflow-x-auto no-scrollbar">
+          {currentFarm && (
+            <span
+              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-white shrink-0 shadow-sm"
+              style={{ backgroundColor: currentFarm.color || "#670E0D" }}
+              aria-hidden="true"
+            />
+          )}
 
-      {/* Farm Name & Counter in Fullscreen */}
-      {isFullscreen && currentFarm?.name && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/70 border border-white/15 backdrop-blur-md text-white text-xs sm:text-sm font-bold shadow-lg pointer-events-none">
-          <span className="truncate max-w-[180px] sm:max-w-xs">
-            {currentFarm.name}
-          </span>
-          {showFarmNav && currentFarmIndex !== -1 && (
-            <span className="text-gray-300 text-[11px]">
-              ({currentFarmIndex + 1} / {totalFarms})
+          {metadataItems.length > 0 ? (
+            <div className="flex items-center gap-2 sm:gap-2.5 text-white text-xs sm:text-sm font-bold whitespace-nowrap">
+              {metadataItems.map((item, idx) => (
+                <span key={item.key} className="inline-flex items-center gap-2 sm:gap-2.5">
+                  {idx > 0 && (
+                    <span className="text-white/35 font-normal">|</span>
+                  )}
+                  <span>{item.content}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <span className="text-white/60 text-xs sm:text-sm font-medium whitespace-nowrap">
+              {isFarmLoading ? "جاري تحميل بيانات المتجر..." : "البث المباشر"}
             </span>
           )}
         </div>
-      )}
 
-      {/* Prev / Next Farm Buttons shown in Fullscreen / Landscape */}
-      {isFullscreen && showFarmNav && (
-        <>
-          <button
-            type="button"
-            onClick={onPrevFarm}
-            disabled={!hasPrevFarm}
-            aria-label="المزرعة السابقة"
-            className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-full bg-black/70 hover:bg-primary text-white border border-white/20 backdrop-blur-md text-xs sm:text-sm font-bold shadow-xl transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
-            <span className="hidden sm:inline">السابق</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onNextFarm}
-            disabled={!hasNextFarm}
-            aria-label="المزرعة التالية"
-            className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-full bg-black/70 hover:bg-primary text-white border border-white/20 backdrop-blur-md text-xs sm:text-sm font-bold shadow-xl transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            <span className="hidden sm:inline">التالي</span>
-            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
-        </>
-      )}
-
-      {/* Choose Sheep button shown in Fullscreen / Landscape */}
-      {isFullscreen && onChooseSheep && !isFarmLoading && (
-        <button
-          type="button"
-          onClick={handleChooseSheepInFullscreen}
-          className="absolute bottom-14 sm:bottom-16 left-1/2 -translate-x-1/2 z-30 btn btn-primary px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold text-white shadow-xl border border-white/20 cursor-pointer hover:opacity-90 transition-all"
-        >
-          اختر الاغنام
-        </button>
-      )}
-
-      {isFarmLoading ? (
-        <div className="flex flex-col items-center justify-center gap-3 p-6 text-white">
-          <Loader2 className="w-10 h-10 animate-spin text-primary" />
-          <span className="text-xs sm:text-sm text-gray-300 font-bold">
-            جاري تحميل بيانات المزرعة...
-          </span>
-        </div>
-      ) : !hasValidCamera ? (
-        <div className="flex flex-col items-center justify-center p-6 text-center gap-2">
-          <VideoOff className="w-12 h-12 text-gray-500 mb-1" />
-          <h3 className="text-white text-base sm:text-lg font-semibold">
-            لا يتوفر بث مباشر لهذه المنطقة حالياً
-          </h3>
-          <p className="text-gray-400 text-xs sm:text-sm max-w-sm">
-            لم يتم ربط كاميرا بث نشطة أو قد تكون الكاميرا غير متاحة في الوقت
-            الحالي.
-          </p>
-        </div>
-      ) : (
-        <>
-          {/* Multi-Camera Switcher: Appears only when farm has multiple cameras */}
-          {cameras.length > 1 && (
-            <div className="absolute top-3 end-3 z-20 flex flex-wrap gap-1.5 sm:gap-2 bg-black/70 backdrop-blur-md p-1.5 rounded-xl border border-white/10 shadow-lg max-w-[90%]">
+        {/* RTL End: Multi-camera tabs + Live pill badge + Fullscreen toggle */}
+        <div className="flex items-center gap-2 shrink-0">
+          {cameras.length > 1 && !isFarmLoading && (
+            <div className="hidden sm:flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/10">
               {cameras.map((cam, idx) => {
                 const isSelected = String(cam.id) === String(activeCamera.id);
                 return (
@@ -396,13 +408,13 @@ function CameraPage({
                     key={cam.id}
                     type="button"
                     onClick={() => setSelectedCameraId(cam.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-primary text-white shadow-md"
-                        : "bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white"
+                        ? "bg-[#126158] text-white shadow-sm"
+                        : "text-gray-300 hover:bg-white/10 hover:text-white"
                     }`}
                   >
-                    <Camera className="w-3.5 h-3.5" />
+                    <Camera className="w-3 h-3" />
                     <span>{cam.name || `كاميرا ${idx + 1}`}</span>
                   </button>
                 );
@@ -410,15 +422,85 @@ function CameraPage({
             </div>
           )}
 
+          <span className="bg-[#670E0D] text-white text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap">
+            <span>مباشر</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+          </span>
+
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              aria-label={isFullscreen ? "تصغير البث" : "تكبير البث"}
+              title={isFullscreen ? "تصغير البث" : "تكبير البث"}
+              className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-[#126158] text-white border border-white/15 transition-all cursor-pointer"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile multi-camera switcher (shown below top bar when >1 camera) */}
+      {cameras.length > 1 && !isFarmLoading && (
+        <div className="flex sm:hidden items-center gap-1.5 px-3 py-1.5 bg-black/60 border-b border-white/10 overflow-x-auto no-scrollbar z-20 shrink-0">
+          {cameras.map((cam, idx) => {
+            const isSelected = String(cam.id) === String(activeCamera.id);
+            return (
+              <button
+                key={cam.id}
+                type="button"
+                onClick={() => setSelectedCameraId(cam.id)}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
+                  isSelected
+                    ? "bg-[#126158] text-white shadow-sm"
+                    : "bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white"
+                }`}
+              >
+                <Camera className="w-3 h-3" />
+                <span>{cam.name || `كاميرا ${idx + 1}`}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Main Video Stage */}
+      <div className="relative flex-1 min-h-0 flex items-center justify-center bg-black overflow-hidden">
+        {!isFarmLoading && !hasValidCamera && (
+          <div className="flex flex-col items-center justify-center p-6 text-center gap-2">
+            <VideoOff className="w-12 h-12 text-gray-500 mb-1" />
+            <h3 className="text-white text-base sm:text-lg font-semibold">
+              لا يتوفر بث مباشر لهذه المنطقة حالياً
+            </h3>
+            <p className="text-gray-400 text-xs sm:text-sm max-w-sm">
+              لم يتم ربط كاميرا بث نشطة أو قد تكون الكاميرا غير متاحة في الوقت
+              الحالي.
+            </p>
+          </div>
+        )}
+
+        {!isFarmLoading && hasValidCamera && (
           <ActiveCameraStream
-            key={`${currentFarm.id}-${activeCamera.id}-${activeCamera.url}`}
+            key={activeStreamKey}
             farmId={currentFarm.id}
             cameraId={activeCamera.id}
             rtspUrl={activeCamera.url}
             isFullscreen={isFullscreen}
+            onStreamStatusChange={handleStreamStatusChange}
           />
-        </>
-      )}
+        )}
+
+        {isStreamLoading && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/75 pointer-events-none">
+            <CircularStreamLoader progress={displayProgress} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
