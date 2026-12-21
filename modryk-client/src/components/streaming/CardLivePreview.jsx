@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import {
   sendHeartbeatApi,
   startStreamApi,
@@ -81,20 +82,17 @@ export default function CardLivePreview({
   cameraId,
   rtspUrl,
   directHlsUrl,
-  onStatusChange,
 }) {
   const [hlsUrl, setHlsUrl] = useState(null);
-  const onStatusChangeRef = useRef(onStatusChange);
-
-  useEffect(() => {
-    onStatusChangeRef.current = onStatusChange;
-  }, [onStatusChange]);
+  const [isReady, setIsReady] = useState(false);
+  const [hasError, setHasError] = useState(false);
 
   const handleHlsLoadState = useCallback((state) => {
     if (state.error) {
-      onStatusChangeRef.current?.({ ready: false, error: true });
+      setHasError(true);
+      setIsReady(false);
     } else {
-      onStatusChangeRef.current?.({ ready: !state.loading, error: false });
+      setIsReady(!state.loading);
     }
   }, []);
 
@@ -124,13 +122,14 @@ export default function CardLivePreview({
                 initStream();
               }
             } catch {
-              // Ignore transient heartbeat errors during hover preview
+              // Ignore transient heartbeat errors during preview
             }
           }, 10000);
         }
       } catch (err) {
         if (isCurrent && err.name !== "AbortError") {
-          onStatusChangeRef.current?.({ ready: false, error: true });
+          setHasError(true);
+          setIsReady(false);
         }
       }
     }
@@ -160,26 +159,44 @@ export default function CardLivePreview({
     };
   }, [farmId, cameraId, rtspUrl, directHlsUrl]);
 
-  const activeHlsUrl = directHlsUrl || hlsUrl;
-
-  if (!activeHlsUrl) {
+  if (hasError) {
     return null;
   }
 
+  const activeHlsUrl = directHlsUrl || hlsUrl;
+
   return (
-    <HlsPlayer
-      key={activeHlsUrl}
-      src={activeHlsUrl}
-      controls={false}
-      autoPlay={true}
-      muted={true}
-      playsInline={true}
-      compact={true}
-      hideInternalLoader={true}
-      hideErrorOverlay={true}
-      videoClassName="w-full h-full object-cover"
-      onLoadStateChange={handleHlsLoadState}
-    />
+    <>
+      <div
+        className={`absolute inset-0 z-10 transition-opacity duration-300 ${
+          isReady ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
+      >
+        {activeHlsUrl && (
+          <HlsPlayer
+            key={activeHlsUrl}
+            src={activeHlsUrl}
+            controls={false}
+            autoPlay={true}
+            muted={true}
+            playsInline={true}
+            compact={true}
+            hideInternalLoader={true}
+            hideErrorOverlay={true}
+            videoClassName="w-full h-full object-cover"
+            onLoadStateChange={handleHlsLoadState}
+          />
+        )}
+      </div>
+
+      {!isReady && (
+        <div className="absolute inset-0 z-15 flex items-center justify-center pointer-events-none">
+          <span className="bg-black/65 backdrop-blur-xs text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>جاري تشغيل البث...</span>
+          </span>
+        </div>
+      )}
+    </>
   );
 }
-

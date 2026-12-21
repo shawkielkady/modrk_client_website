@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EllipsisVertical, Loader2, MessageSquareText } from "lucide-react";
+import { EllipsisVertical, MessageSquareText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
@@ -16,14 +16,17 @@ import tamaraBadge from "../../assets/tamaraitemcard.png";
 import currencyIcon from "../../assets/currency.png";
 import modrykLogo from "../../assets/modryklogo.png";
 
-export default function ProductCard({ farm }) {
+export default function ProductCard({
+  farm,
+  isAutoPlayActive = false,
+  disableHover = false,
+  cardRef = null,
+}) {
   const { t } = useTranslation();
   const { openModal } = useModal();
   const dispatch = useDispatch();
 
   const [isHoverStreaming, setIsHoverStreaming] = useState(false);
-  const [isLiveReady, setIsLiveReady] = useState(false);
-  const [hasLiveError, setHasLiveError] = useState(false);
   const hoverTimerRef = useRef(null);
 
   useEffect(() => {
@@ -35,27 +38,27 @@ export default function ProductCard({ farm }) {
   }, []);
 
   const liveSource = extractFarmLiveSource(farm);
+  const shouldStream =
+    Boolean(liveSource) &&
+    (isAutoPlayActive || (!disableHover && isHoverStreaming));
 
   const handleMouseEnter = () => {
-    if (!liveSource) return;
+    if (disableHover || !liveSource) return;
     if (hoverTimerRef.current) {
       clearTimeout(hoverTimerRef.current);
     }
     hoverTimerRef.current = setTimeout(() => {
-      setHasLiveError(false);
-      setIsLiveReady(false);
       setIsHoverStreaming(true);
     }, 300);
   };
 
   const handleMouseLeave = () => {
+    if (disableHover) return;
     if (hoverTimerRef.current) {
       clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
     }
     setIsHoverStreaming(false);
-    setIsLiveReady(false);
-    setHasLiveError(false);
   };
 
   const handleOpenOrgModal = () => {
@@ -75,6 +78,7 @@ export default function ProductCard({ farm }) {
 
   return (
     <div
+      ref={cardRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md"
@@ -96,32 +100,14 @@ export default function ProductCard({ farm }) {
           </div>
         )}
 
-        {isHoverStreaming && liveSource && !hasLiveError && (
-          <div
-            className={`absolute inset-0 z-10 transition-opacity duration-300 ${
-              isLiveReady ? "opacity-100" : "opacity-0 pointer-events-none"
-            }`}
-          >
-            <CardLivePreview
-              farmId={farm.id}
-              cameraId={liveSource.cameraId}
-              rtspUrl={liveSource.rtspUrl}
-              directHlsUrl={liveSource.directHlsUrl}
-              onStatusChange={({ ready, error }) => {
-                setIsLiveReady(ready);
-                if (error) setHasLiveError(true);
-              }}
-            />
-          </div>
-        )}
-
-        {isHoverStreaming && liveSource && !isLiveReady && !hasLiveError && (
-          <div className="absolute inset-0 z-15 flex items-center justify-center pointer-events-none">
-            <span className="bg-black/65 backdrop-blur-xs text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-md">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>جاري تشغيل البث...</span>
-            </span>
-          </div>
+        {shouldStream && (
+          <CardLivePreview
+            key={`${farm.id}-${liveSource.cameraId || liveSource.directHlsUrl}`}
+            farmId={farm.id}
+            cameraId={liveSource.cameraId}
+            rtspUrl={liveSource.rtspUrl}
+            directHlsUrl={liveSource.directHlsUrl}
+          />
         )}
       </Link>
 
