@@ -3,6 +3,38 @@ import Hls from "hls.js";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import CircularStreamLoader from "./CircularStreamLoader";
 
+function captureVideoFrame(video) {
+  if (
+    !video ||
+    video.readyState < 2 ||
+    !video.videoWidth ||
+    !video.videoHeight
+  ) {
+    return null;
+  }
+
+  try {
+    const maxWidth = 640;
+    const scale =
+      video.videoWidth > maxWidth ? maxWidth / video.videoWidth : 1;
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    ctx.drawImage(video, 0, 0, width, height);
+    return canvas.toDataURL("image/jpeg", 0.78);
+  } catch {
+    // Canvas capture may be blocked by CORS on cross-origin streams
+    return null;
+  }
+}
+
 export default function HlsPlayer({
   src,
   autoPlay = true,
@@ -15,12 +47,14 @@ export default function HlsPlayer({
   compact = false,
   videoClassName = "",
   onLoadStateChange,
+  onLastFrame,
   className = "",
 }) {
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
   const hasPlayedRef = useRef(false);
   const onLoadStateChangeRef = useRef(onLoadStateChange);
+  const onLastFrameRef = useRef(onLastFrame);
 
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -31,6 +65,10 @@ export default function HlsPlayer({
   useEffect(() => {
     onLoadStateChangeRef.current = onLoadStateChange;
   }, [onLoadStateChange]);
+
+  useEffect(() => {
+    onLastFrameRef.current = onLastFrame;
+  }, [onLastFrame]);
 
   const handleManualRetry = useCallback(() => {
     hasPlayedRef.current = false;
@@ -264,6 +302,10 @@ export default function HlsPlayer({
       video.addEventListener("error", handleNativeError);
 
       return () => {
+        if (onLastFrameRef.current && hasPlayedRef.current) {
+          const frame = captureVideoFrame(video);
+          if (frame) onLastFrameRef.current(frame);
+        }
         isCleanedUp = true;
         clearTimeout(retryTimer);
         removeVideoListeners();
@@ -277,6 +319,10 @@ export default function HlsPlayer({
     }
 
     return () => {
+      if (onLastFrameRef.current && hasPlayedRef.current) {
+        const frame = captureVideoFrame(video);
+        if (frame) onLastFrameRef.current(frame);
+      }
       isCleanedUp = true;
       clearTimeout(retryTimer);
       removeVideoListeners();
@@ -331,6 +377,7 @@ export default function HlsPlayer({
         autoPlay={autoPlay}
         muted={muted}
         playsInline={playsInline}
+        crossOrigin={onLastFrame ? "anonymous" : undefined}
         className={`${
           videoClassName ||
           `w-full object-contain ${

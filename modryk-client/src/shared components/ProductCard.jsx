@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EllipsisVertical, MessageSquareText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
@@ -27,7 +27,14 @@ export default function ProductCard({
   const dispatch = useDispatch();
 
   const [isHoverStreaming, setIsHoverStreaming] = useState(false);
+  const [lastFrameUrl, setLastFrameUrl] = useState(null);
   const hoverTimerRef = useRef(null);
+
+  const handleLastFrame = useCallback((frameUrl) => {
+    if (frameUrl) {
+      setLastFrameUrl(frameUrl);
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -79,12 +86,19 @@ export default function ProductCard({
   return (
     <div
       ref={cardRef}
+      data-farm-id={farm.id}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className="relative item-card w-full h-[300px] rounded-xl bg-[#ddd] overflow-hidden shadow-md"
     >
       <Link to={`/live/${farm.id}`} className="block relative w-full h-full">
-        {hasImage ? (
+        {lastFrameUrl ? (
+          <img
+            src={lastFrameUrl}
+            alt={farm.name || farm.breed || ""}
+            className="w-full h-full object-cover"
+          />
+        ) : hasImage ? (
           <img
             src={farm.image}
             alt={farm.breed || farm.name || ""}
@@ -107,6 +121,7 @@ export default function ProductCard({
             cameraId={liveSource.cameraId}
             rtspUrl={liveSource.rtspUrl}
             directHlsUrl={liveSource.directHlsUrl}
+            onLastFrame={handleLastFrame}
           />
         )}
       </Link>

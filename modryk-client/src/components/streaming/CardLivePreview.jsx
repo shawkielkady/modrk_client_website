@@ -58,6 +58,13 @@ export function extractFarmLiveSource(farm) {
             rtspUrl: rawUrl || undefined,
           };
         }
+
+        if (rawUrl && rawUrl.startsWith("rtsp://")) {
+          return {
+            cameraId: `farm_${farm.id}`,
+            rtspUrl: rawUrl,
+          };
+        }
       }
     }
   }
@@ -82,6 +89,7 @@ export default function CardLivePreview({
   cameraId,
   rtspUrl,
   directHlsUrl,
+  onLastFrame,
 }) {
   const [hlsUrl, setHlsUrl] = useState(null);
   const [isReady, setIsReady] = useState(false);
@@ -185,6 +193,7 @@ export default function CardLivePreview({
             hideErrorOverlay={true}
             videoClassName="w-full h-full object-cover"
             onLoadStateChange={handleHlsLoadState}
+            onLastFrame={onLastFrame}
           />
         )}
       </div>

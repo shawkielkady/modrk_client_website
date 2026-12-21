@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ProductCard from "../../shared components/ProductCard";
 import ProductCardSkeleton from "../../shared components/skeletons/ProductCardSkeleton";
 import { extractFarmLiveSource } from "../../components/streaming/CardLivePreview";
@@ -9,7 +9,7 @@ import {
   selectFarmsLoading,
 } from "../../data/farms/farmsSlice";
 
-const MOBILE_QUERY = "(max-width: 767px), (hover: none)";
+const MOBILE_QUERY = "(max-width: 1023px), (hover: none), (pointer: coarse)";
 
 export default function ProductsGrid() {
   const farms = useSelector(selectFarms);
@@ -21,16 +21,7 @@ export default function ProductsGrid() {
     return window.matchMedia(MOBILE_QUERY).matches;
   });
   const [activeMobileFarmId, setActiveMobileFarmId] = useState(null);
-  const cardElementsRef = useRef(new Map());
-
-  const registerCard = useCallback((farmId, el) => {
-    const key = String(farmId);
-    if (el) {
-      cardElementsRef.current.set(key, el);
-    } else {
-      cardElementsRef.current.delete(key);
-    }
-  }, []);
+  const gridRef = useRef(null);
 
   useEffect(() => {
     dispatch(fetchFarms());
@@ -51,7 +42,9 @@ export default function ProductsGrid() {
   }, []);
 
   useEffect(() => {
-    if (!isMobileAutoPlay || !farms.length) return;
+    if (!isMobileAutoPlay || loading || !farms.length) return;
+    const gridEl = gridRef.current;
+    if (!gridEl) return;
 
     const liveFarmIds = new Set(
       farms
@@ -72,28 +65,32 @@ export default function ProductsGrid() {
           debounceTimer = null;
         }
         pendingId = null;
-        currentActiveId = null;
-        setActiveMobileFarmId(null);
+        if (currentActiveId !== null) {
+          currentActiveId = null;
+          setActiveMobileFarmId(null);
+        }
         return;
       }
 
-      const topBound = 72;
-      const bottomBound = Math.max(topBound + 100, window.innerHeight - 84);
+      const topBound = 64;
+      const bottomBound = Math.max(topBound + 120, window.innerHeight - 84);
       const visibleCenterY = (topBound + bottomBound) / 2;
 
+      const cardNodes = gridEl.querySelectorAll("[data-farm-id]");
       let bestId = null;
       let bestDistance = Infinity;
 
-      for (const [farmId, el] of cardElementsRef.current.entries()) {
-        if (!liveFarmIds.has(farmId) || !el) continue;
+      cardNodes.forEach((el) => {
+        const farmId = el.getAttribute("data-farm-id");
+        if (!farmId || !liveFarmIds.has(farmId)) return;
 
         const rect = el.getBoundingClientRect();
-        if (rect.height <= 0) continue;
+        if (rect.height <= 0) return;
 
         const overlap =
           Math.min(rect.bottom, bottomBound) - Math.max(rect.top, topBound);
 
-        if (overlap >= rect.height * 0.5) {
+        if (overlap >= rect.height * 0.4) {
           const cardCenterY = rect.top + rect.height / 2;
           const distance = Math.abs(cardCenterY - visibleCenterY);
           if (distance < bestDistance) {
@@ -101,6 +98,12 @@ export default function ProductsGrid() {
             bestId = farmId;
           }
         }
+      });
+
+      // Immediately stop previous card when scrolling away so it freezes on its last frame
+      if (currentActiveId !== null && bestId !== currentActiveId) {
+        currentActiveId = null;
+        setActiveMobileFarmId(null);
       }
 
       if (bestId === null) {
@@ -109,10 +112,6 @@ export default function ProductsGrid() {
           debounceTimer = null;
         }
         pendingId = null;
-        if (currentActiveId !== null) {
-          currentActiveId = null;
-          setActiveMobileFarmId(null);
-        }
         return;
       }
 
@@ -134,13 +133,31 @@ export default function ProductsGrid() {
           currentActiveId = bestId;
           setActiveMobileFarmId(bestId);
           debounceTimer = null;
-        }, 350);
+        }, 250);
       }
     };
 
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(evaluateVisibleCard, {
+            threshold: [0, 0.25, 0.5, 0.75, 1],
+          })
+        : null;
+
+    if (observer) {
+      gridEl.querySelectorAll("[data-farm-id]").forEach((el) => {
+        observer.observe(el);
+      });
+    }
+
     const rafId = window.requestAnimationFrame(evaluateVisibleCard);
     window.addEventListener("scroll", evaluateVisibleCard, { passive: true });
+    document.addEventListener("scroll", evaluateVisibleCard, {
+      passive: true,
+      capture: true,
+    });
     window.addEventListener("resize", evaluateVisibleCard, { passive: true });
+    window.addEventListener("touchend", evaluateVisibleCard, { passive: true });
     document.addEventListener("visibilitychange", evaluateVisibleCard);
 
     return () => {
@@ -148,17 +165,27 @@ export default function ProductsGrid() {
       if (debounceTimer) {
         clearTimeout(debounceTimer);
       }
+      if (observer) {
+        observer.disconnect();
+      }
       window.removeEventListener("scroll", evaluateVisibleCard);
+      document.removeEventListener("scroll", evaluateVisibleCard, {
+        capture: true,
+      });
       window.removeEventListener("resize", evaluateVisibleCard);
+      window.removeEventListener("touchend", evaluateVisibleCard);
       document.removeEventListener("visibilitychange", evaluateVisibleCard);
     };
-  }, [isMobileAutoPlay, farms]);
+  }, [isMobileAutoPlay, loading, farms]);
 
   const effectiveActiveFarmId = isMobileAutoPlay ? activeMobileFarmId : null;
 
   return (
     <div className="app-container">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
+      <div
+        ref={gridRef}
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-8"
+      >
         {loading ? (
           Array.from({ length: 6 }).map((_, index) => (
             <ProductCardSkeleton key={index} />
@@ -173,7 +200,6 @@ export default function ProductsGrid() {
                 String(effectiveActiveFarmId) === String(farm.id)
               }
               disableHover={isMobileAutoPlay}
-              cardRef={(el) => registerCard(farm.id, el)}
             />
           ))
         ) : (
