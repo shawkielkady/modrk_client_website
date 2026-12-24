@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   fetchFarms,
   selectFarms,
+  selectFarmsHasLoaded,
   selectFarmsLoading,
 } from "../../data/farms/farmsSlice";
 
@@ -14,6 +15,7 @@ const MOBILE_QUERY = "(max-width: 1023px), (hover: none), (pointer: coarse)";
 export default function ProductsGrid() {
   const farms = useSelector(selectFarms);
   const loading = useSelector(selectFarmsLoading);
+  const hasLoaded = useSelector(selectFarmsHasLoaded);
   const dispatch = useDispatch();
 
   const [isMobileAutoPlay, setIsMobileAutoPlay] = useState(() => {
@@ -24,8 +26,10 @@ export default function ProductsGrid() {
   const gridRef = useRef(null);
 
   useEffect(() => {
-    dispatch(fetchFarms());
-  }, [dispatch]);
+    if (!hasLoaded && !loading) {
+      dispatch(fetchFarms());
+    }
+  }, [dispatch, hasLoaded, loading]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;

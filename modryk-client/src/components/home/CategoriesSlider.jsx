@@ -6,6 +6,7 @@ import CategorySkeleton from "../../shared components/skeletons/CategorySkeleton
 import { useSelector } from "react-redux";
 import {
   selectFarmTypes,
+  selectFarmTypesLoaded,
   selectFarmTypesLoading,
 } from "../../data/general/generalSlice";
 import { selectSelectedBreedId } from "../../data/farms/farmsSlice";
@@ -15,6 +16,7 @@ export default function CategoriesSlider() {
   const containerRef = useRef(null);
   const categories = useSelector(selectFarmTypes);
   const loading = useSelector(selectFarmTypesLoading);
+  const farmTypesLoaded = useSelector(selectFarmTypesLoaded);
   const selectedCategoryId = useSelector(selectSelectedBreedId);
 
   const scrollByAmount = (direction) => {
@@ -23,7 +25,7 @@ export default function CategoriesSlider() {
     el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: "smooth" });
   };
 
-  const isLoading = loading || categories.length === 0;
+  const isLoading = loading || (!farmTypesLoaded && categories.length === 0);
 
   return (
     <div className="app-container border-b border-[#ddd]">

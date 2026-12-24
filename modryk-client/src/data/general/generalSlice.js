@@ -27,6 +27,19 @@ export const fetchFarmTypes = createAsyncThunk(
       return rejectWithValue(err.message || "فشل تحميل سلالات المواشي");
     }
   },
+  {
+    condition: (_, { getState }) => {
+      const { general } = getState();
+      if (
+        general.farmTypesLoaded ||
+        general.farmTypesLoading ||
+        (general.farmTypes && general.farmTypes.length > 0)
+      ) {
+        return false;
+      }
+      return true;
+    },
+  },
 );
 
 export const fetchFarmWeights = createAsyncThunk(
@@ -160,7 +173,10 @@ export const fetchMasterData = createAsyncThunk(
   {
     condition: (_, { getState }) => {
       const { general } = getState();
-      if (general.farmTypes && general.farmTypes.length > 0) {
+      if (
+        general.farmTypesLoaded ||
+        (general.farmTypes && general.farmTypes.length > 0)
+      ) {
         return false;
       }
       if (general.loading || general.farmTypesLoading) {
@@ -187,6 +203,7 @@ const initialState = {
   cities: [],
   loading: false,
   farmTypesLoading: false,
+  farmTypesLoaded: false,
   error: null,
 };
 
@@ -220,6 +237,7 @@ export const generalSlice = createSlice({
       })
       .addCase(fetchFarmTypes.fulfilled, (state, action) => {
         state.farmTypesLoading = false;
+        state.farmTypesLoaded = true;
         state.farmTypes = action.payload;
       })
       .addCase(fetchFarmTypes.rejected, (state) => {
@@ -280,6 +298,7 @@ export const { clearGeneralError } = generalSlice.actions;
 export const selectSettings = (state) => state.general.settings;
 export const selectFarmTypes = (state) => state.general.farmTypes;
 export const selectFarmTypesLoading = (state) => state.general.farmTypesLoading;
+export const selectFarmTypesLoaded = (state) => state.general.farmTypesLoaded;
 export const selectFarmWeights = (state) => state.general.farmWeights;
 export const selectDeliveryMethods = (state) => state.general.deliveryMethods;
 export const selectDeliveryTimes = (state) => state.general.deliveryTimes;

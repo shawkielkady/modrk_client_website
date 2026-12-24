@@ -16,6 +16,8 @@ import tamaraBadge from "../../assets/tamaraitemcard.png";
 import currencyIcon from "../../assets/currency.png";
 import modrykLogo from "../../assets/modryklogo.png";
 
+const cardLastFrameCache = new Map();
+
 export default function ProductCard({
   farm,
   isAutoPlayActive = false,
@@ -26,15 +28,24 @@ export default function ProductCard({
   const { openModal } = useModal();
   const dispatch = useDispatch();
 
+  const farmId = farm?.id;
   const [isHoverStreaming, setIsHoverStreaming] = useState(false);
-  const [lastFrameUrl, setLastFrameUrl] = useState(null);
+  const [lastFrameUrl, setLastFrameUrl] = useState(() =>
+    farmId ? cardLastFrameCache.get(String(farmId)) || null : null,
+  );
   const hoverTimerRef = useRef(null);
 
-  const handleLastFrame = useCallback((frameUrl) => {
-    if (frameUrl) {
-      setLastFrameUrl(frameUrl);
-    }
-  }, []);
+  const handleLastFrame = useCallback(
+    (frameUrl) => {
+      if (frameUrl) {
+        if (farmId) {
+          cardLastFrameCache.set(String(farmId), frameUrl);
+        }
+        setLastFrameUrl(frameUrl);
+      }
+    },
+    [farmId],
+  );
 
   useEffect(() => {
     return () => {

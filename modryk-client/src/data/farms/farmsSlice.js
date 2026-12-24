@@ -5,6 +5,15 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import farmsApi from "./farmsApi";
 
+// --- Helpers ---
+
+export const getFarmsCacheKey = (params = {}) => {
+  const farmTypeId = params?.farmTypeId ?? "all";
+  const weightId = params?.farm_weight_id ?? "all";
+  const page = params?.page ?? 1;
+  return `${farmTypeId}_${weightId}_${page}`;
+};
+
 // --- Async Thunks ---
 
 export const fetchFarms = createAsyncThunk(
@@ -31,19 +40,24 @@ export const fetchFarms = createAsyncThunk(
         return true;
       }
 
-      // If user selected a specific filter (breed/farmTypeId/page/weight), fetch
-      const hasSpecificFilter =
+      // If user selected a specific filter (breed/farmTypeId/page/weight), check cache first
+      const hasSpecificFilter = Boolean(
         params &&
         (params.farmTypeId !== undefined ||
           params.page !== undefined ||
-          params.farm_weight_id !== undefined);
+          params.farm_weight_id !== undefined),
+      );
 
       if (hasSpecificFilter) {
+        const cacheKey = getFarmsCacheKey(params);
+        if (farms.farmsCache && farms.farmsCache[cacheKey]) {
+          return false;
+        }
         return true;
       }
 
-      // If we already have farms in store and no specific filter is requested, skip network request
-      if (farms.farms && farms.farms.length > 0) {
+      // If we already loaded farms (even if empty) or have farms in store, skip network request
+      if (farms.hasLoaded || (farms.farms && farms.farms.length > 0)) {
         return false;
       }
 
@@ -93,6 +107,8 @@ export const fetchFarmRatings = createAsyncThunk(
 // --- Initial State ---
 const initialState = {
   farms: [],
+  farmsCache: {},
+  hasLoaded: false,
   selectedFarm: null,
   farmRatings: [],
   selectedBreedId: null,
@@ -119,6 +135,20 @@ export const farmsSlice = createSlice({
     setSelectedWeightId: (state, action) => {
       state.selectedWeightId = action.payload;
     },
+    applyCachedFarms: (state, action) => {
+      const cacheKey =
+        typeof action.payload === "string"
+          ? action.payload
+          : getFarmsCacheKey(action.payload);
+      const cached = state.farmsCache[cacheKey];
+      if (cached) {
+        state.farms = cached.items;
+        state.pagination = cached.pagination;
+        state.hasLoaded = true;
+        state.loading = false;
+        state.error = null;
+      }
+    },
     clearSelectedFarm: (state) => {
       state.selectedFarm = null;
       state.farmRatings = [];
@@ -135,12 +165,19 @@ export const farmsSlice = createSlice({
         state.error = null;
       })
       .addCase(fetchFarms.fulfilled, (state, action) => {
-        state.loading = false;
-        state.farms = action.payload.items;
-        state.pagination = {
+        const pagination = {
           currentPage: action.payload.currentPage,
           lastPage: action.payload.lastPage,
           hasMorePages: action.payload.hasMorePages,
+        };
+        const cacheKey = getFarmsCacheKey(action.meta.arg);
+        state.loading = false;
+        state.hasLoaded = true;
+        state.farms = action.payload.items;
+        state.pagination = pagination;
+        state.farmsCache[cacheKey] = {
+          items: action.payload.items,
+          pagination,
         };
       })
       .addCase(fetchFarms.rejected, (state, action) => {
@@ -183,12 +220,15 @@ export const farmsSlice = createSlice({
 export const {
   setSelectedBreedId,
   setSelectedWeightId,
+  applyCachedFarms,
   clearSelectedFarm,
   clearFarmsError,
 } = farmsSlice.actions;
 
 // --- Selectors ---
 export const selectFarms = (state) => state.farms.farms;
+export const selectFarmsHasLoaded = (state) => state.farms.hasLoaded;
+export const selectFarmsCache = (state) => state.farms.farmsCache;
 export const selectSelectedFarm = (state) => state.farms.selectedFarm;
 export const selectFarmRatings = (state) => state.farms.farmRatings;
 export const selectSelectedBreedId = (state) => state.farms.selectedBreedId;

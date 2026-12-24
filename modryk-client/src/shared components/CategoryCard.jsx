@@ -1,5 +1,12 @@
-import { useDispatch } from "react-redux";
-import { fetchFarms, setSelectedBreedId } from "../data/farms/farmsSlice";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  applyCachedFarms,
+  fetchFarms,
+  getFarmsCacheKey,
+  selectFarmsCache,
+  selectSelectedBreedId,
+  setSelectedBreedId,
+} from "../data/farms/farmsSlice";
 import allStores from "../../assets/allstores.png";
 
 export default function CategoryCard({
@@ -8,18 +15,37 @@ export default function CategoryCard({
   isSelected = false,
 }) {
   const dispatch = useDispatch();
+  const selectedBreedId = useSelector(selectSelectedBreedId);
+  const farmsCache = useSelector(selectFarmsCache);
+
+  const handleClick = () => {
+    const targetBreedId = isAll ? null : category?.id;
+    if (!isAll && !targetBreedId) return;
+
+    if (
+      (selectedBreedId ?? null) === (targetBreedId ?? null) &&
+      String(selectedBreedId ?? "") === String(targetBreedId ?? "")
+    ) {
+      return;
+    }
+
+    dispatch(setSelectedBreedId(targetBreedId));
+
+    const filterParams = targetBreedId ? { farmTypeId: targetBreedId } : {};
+    const cacheKey = getFarmsCacheKey(filterParams);
+
+    if (farmsCache && farmsCache[cacheKey]) {
+      dispatch(applyCachedFarms(cacheKey));
+    } else {
+      dispatch(
+        fetchFarms(targetBreedId ? { farmTypeId: targetBreedId } : { force: true }),
+      );
+    }
+  };
 
   return (
     <div
-      onClick={() => {
-        if (isAll) {
-          dispatch(setSelectedBreedId(null));
-          dispatch(fetchFarms({ force: true }));
-        } else if (category?.id) {
-          dispatch(setSelectedBreedId(category.id));
-          dispatch(fetchFarms({ farmTypeId: category.id }));
-        }
-      }}
+      onClick={handleClick}
       className={`shrink-0 w-[130px] flex flex-col items-center gap-2 cursor-pointer p-2 rounded-2xl transition-all duration-200 ${
         isSelected
           ? "bg-primary/10 ring-2 ring-primary/80 shadow-md scale-[1.03] border-primary"
