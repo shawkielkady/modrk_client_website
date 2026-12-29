@@ -1,9 +1,7 @@
 import { useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Loader2, ShoppingBag, ShoppingCart } from "lucide-react";
 import { useConfirmOrder } from "../hooks/useConfirmOrder";
-import { useModal } from "../shared components/model/ModelContext";
-import OrderSuccessModal from "../components/confirm order/models/OrderSuccessModal";
 import ChargingTypes from "../components/confirm order/ChargingTypes";
 import DeliveryMethods from "../components/confirm order/DeliveryMethods";
 import OrderItemsDetails from "../components/confirm order/OrderItemsDetails";
@@ -14,8 +12,8 @@ import PayementMethods from "../components/confirm order/PayementMethods";
 import CartTitle from "@/components/confirm order/CartTitle";
 
 function ConfirmOrder() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { openModal } = useModal();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const {
     loading,
@@ -35,19 +33,11 @@ function ConfirmOrder() {
     const isSuccess =
       searchParams.get("payment_status") === "success" ||
       searchParams.get("success") === "true";
-    const callbackOrderId =
-      searchParams.get("order_id") || searchParams.get("id");
 
-    if (isSuccess && callbackOrderId) {
-      openModal(OrderSuccessModal, {
-        hideCloseButton: true,
-        dismissible: false,
-        orderId: callbackOrderId,
-        modalClassName: "max-w-[440px] rounded-2xl",
-      });
-      setSearchParams({}, { replace: true });
+    if (isSuccess) {
+      navigate("/orders?payment_status=success", { replace: true });
     }
-  }, [searchParams, openModal, setSearchParams]);
+  }, [searchParams, navigate]);
 
   if (loading && isCartEmpty) {
     return (

@@ -14,12 +14,15 @@ import {
   selectOrdersLoading,
   selectOrdersPagination,
 } from "../data/orders/ordersSlice";
+import { fetchCart } from "../data/cart/cartSlice";
+import { useToast } from "../shared components/toast";
 
 const ORDERS_PER_PAGE = 10;
 
 function Orders() {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const { showSuccess } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const orders = useSelector(selectOrders);
@@ -30,6 +33,18 @@ function Orders() {
   // Read current page from URL params (?page=1)
   const pageParam = parseInt(searchParams.get("page") || "1", 10);
   const currentPage = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
+
+  useEffect(() => {
+    const isPaymentSuccess =
+      searchParams.get("payment_status") === "success" ||
+      searchParams.get("success") === "true";
+
+    if (isPaymentSuccess) {
+      showSuccess("تم إكمال الدفع بنجاح");
+      dispatch(fetchCart());
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, showSuccess, dispatch]);
 
   useEffect(() => {
     dispatch(

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useDispatch } from "react-redux";
 import "./App.css";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Header from "./shared components/header";
 import Footer from "./shared components/Footer";
 import BottomNavBar from "./shared components/BottomNavBar";
@@ -51,6 +51,14 @@ function App() {
           <Route path="/confirm-order/" element={<ConfirmOrder />} />
           <Route path="/tracking-order" element={<TrackingOrder />} />
           <Route path="/tracking-order/:id" element={<TrackingOrder />} />
+          <Route
+            path="/payments/success"
+            element={<Navigate to="/orders?payment_status=success" replace />}
+          />
+          <Route
+            path="/payments/success/:orderId"
+            element={<Navigate to="/orders?payment_status=success" replace />}
+          />
         </Routes>
       </div>
       <Footer />

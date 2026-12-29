@@ -73,8 +73,19 @@ export const ordersApi = {
    * POST /customer/start-payment
    */
   async startPayment(orderId) {
+    const returnUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/orders?payment_status=success&order_id=${orderId}`
+        : "";
     const response = await apiClient.post("/customer/start-payment", {
       order_id: orderId,
+      ...(returnUrl
+        ? {
+            callback_url: returnUrl,
+            return_url: returnUrl,
+            success_url: returnUrl,
+          }
+        : {}),
     });
     return response.data || {};
   },

@@ -233,7 +233,7 @@ export const submitCheckout = createAsyncThunk(
 
       const returnUrl =
         typeof window !== "undefined"
-          ? `${window.location.origin}/confirm-order?payment_status=success`
+          ? `${window.location.origin}/orders?payment_status=success`
           : "";
 
       const payload = {
@@ -244,7 +244,13 @@ export const submitCheckout = createAsyncThunk(
         ...(finalDeliveryTimeId ? { delivery_time_id: Number(finalDeliveryTimeId) } : {}),
         notes: String(finalNotes),
         sheeps: formattedSheeps,
-        ...(returnUrl ? { callback_url: returnUrl, return_url: returnUrl } : {}),
+        ...(returnUrl
+          ? {
+              callback_url: returnUrl,
+              return_url: returnUrl,
+              success_url: returnUrl,
+            }
+          : {}),
       };
 
       console.log("Submitting order with payload:", payload);
